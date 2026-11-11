@@ -13,6 +13,7 @@ import { getMaterials } from './three/materials.js';
 import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
 import { createEnvironment, setSunTime } from './three/lights.js';
 import { buildHouse, disposeHouse } from './three/house-builder.js';
+import { setDoorOpen } from './core/door-model.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls, select as designSelect } from './modes/design-mode.js';
@@ -70,16 +71,25 @@ let house = null;
 let furniture = null;
 
 async function buildScene(layout) {
-  if (house)     { scene.remove(house.group);     disposeHouse(house); }
+  // Preserve door open states so a layout change (e.g. add furniture) doesn't re-close open doors.
+  const savedOpenDoors = new Set();
+  if (house) {
+    house.doors.forEach((d, id) => { if (d.open) savedOpenDoors.add(id); });
+    scene.remove(house.group); disposeHouse(house);
+  }
   if (furniture) { scene.remove(furniture.group); disposeFurniture(furniture); }
 
   const needed = [...new Set([
-    ...layout.furniture.map(f => f.type),
+    ...layout.furniture.filter(f => !f.type.startsWith('prim_')).map(f => f.type),
     'door_interior', 'door_main', 'ceiling_light',
   ])];
   const templates = await preloadTemplates(needed);
 
   house = buildHouse(layout, materials, templates);
+  for (const id of savedOpenDoors) {
+    const d = house.doors.get(id);
+    if (d) { d.open = true; setDoorOpen(d, 1); }
+  }
   scene.add(house.group);
   furniture = await buildFurniture(layout);
   scene.add(furniture.group);

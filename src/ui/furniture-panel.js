@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { update as storeUpdate } from '../core/store.js';
 import { PRIMITIVE_MATERIALS } from '../core/schema.js';
-import { settlePiece } from '../core/geometry.js';
+import { settlePiece, obbFromObject } from '../core/geometry.js';
 import { animatePart, doToggle } from '../modes/interactions.js';
 import { mountMatrixPanel } from './matrix-panel.js';
 
@@ -141,13 +141,19 @@ export function mountFurniturePanel(container, { item, furniture, layout, onComm
   container.appendChild(card('Actions', [
     btn('Centre in doorway', 'outline', () => onCentreInDoorway?.()),
     btn('Stand upright', 'outline', () => {
-      o.rotation.order = 'YXZ'; o.rotation.x = Math.PI / 2;
-      if (c.size) settlePiece(o, c.size);
+      o.rotation.order = 'YXZ';
+      let cx, cz;
+      if (c.size) { const obb = obbFromObject(o, c.size); cx = obb.center.x; cz = obb.center.z; }
+      o.rotation.x = Math.PI / 2;
+      if (c.size) settlePiece(o, c.size, cx, cz);
       o.updateMatrix(); update(o); onCommit?.();
     }),
     btn('Lay flat', 'outline', () => {
-      o.rotation.order = 'YXZ'; o.rotation.x = 0;
-      if (c.size) settlePiece(o, c.size);
+      o.rotation.order = 'YXZ';
+      let cx, cz;
+      if (c.size) { const obb = obbFromObject(o, c.size); cx = obb.center.x; cz = obb.center.z; }
+      o.rotation.x = 0;
+      if (c.size) settlePiece(o, c.size, cx, cz);
       o.updateMatrix(); update(o); onCommit?.();
     }),
     btn('Duplicate', 'outline', () => onDuplicate?.()),

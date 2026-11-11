@@ -6,6 +6,7 @@ import { update as storeUpdate } from '../core/store.js';
 import { buildWorldOctree, buildDoorOctree, resolveCapsule, buildObstacleObbs, fitTest } from '../three/colliders.js';
 import { settlePiece } from '../core/geometry.js';
 import { mountHud, unmountHud, setRoom, setPrompt, showInfo, showWalkCard, toast } from '../ui/hud.js';
+import { mountMinimap, unmountMinimap, toggleMinimap, updateMinimap } from '../ui/minimap.js';
 import { castTarget, clearHighlight, doInteract, promptFor } from './interactions.js';
 
 // Constants (controls.md — use exactly).
@@ -62,6 +63,7 @@ export function enter(context) {
   teleport(spawn.x, spawn.y, spawn.yawDeg || 0, 0);
 
   mountHud({ onWalkClick: () => controls.lock() });
+  mountMinimap(document.getElementById('viewport-wrap'), ctx.layout().walls);
   controls.addEventListener('lock', () => showWalkCard(false));
   controls.addEventListener('unlock', () => { clearHighlight(); showWalkCard(true); });
   showWalkCard(true);
@@ -84,6 +86,7 @@ export function enter(context) {
     if (e.code === 'KeyT' && _carry) tiltCarried();
     if (e.code === 'KeyI') handleI();
     if (e.code === 'Escape' && _carry) { cancelCarry(); return; }
+    if (e.code === 'KeyM') toggleMinimap();
   };
   offKeyUp = (e) => keys.delete(e.code);
   onCanvasClick = () => interactNow();
@@ -104,6 +107,7 @@ export function exit() {
   offLayout?.(); offLayout = null;
   keys.clear(); clearHighlight();
   unmountHud();
+  unmountMinimap();
   ctx = null; worldOctree = null; doorOctree = null; capsule = null; velocity = null;
   _animating = false;
 }
@@ -150,6 +154,7 @@ export function update(dt) {
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
   stepPhysics(dt, f, r, fast);
   updateRoomLabel();
+  { const p = pos(); updateMinimap(p, p.yawDeg); }
   if (_carry) {
     updateCarry(dt);
   } else if (document.pointerLockElement) {

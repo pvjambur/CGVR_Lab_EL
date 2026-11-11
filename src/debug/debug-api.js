@@ -103,7 +103,8 @@ export function installDebugApi(ctx) {
 
     toggle: (id) => {
       const { furniture } = ctx.getScene();
-      return doToggle(id, furniture);
+      const r = doToggle(id, furniture);
+      return r.did ? { on: r.state.on } : r;
     },
 
     windows: () => {
@@ -156,7 +157,7 @@ export function installDebugApi(ctx) {
       const item = furniture.items.get(id);
       if (!item) return null;
       item.object.updateMatrixWorld(true);
-      return [...item.object.matrix.elements];
+      return { elements: [...item.object.matrix.elements] };
     },
 
     material: (id, key) => {
@@ -184,8 +185,11 @@ export function installDebugApi(ctx) {
       item.object.rotation.order = 'YXZ';
       const wasUpright = Math.abs(item.object.rotation.x - Math.PI / 2) < 0.1;
       const setUpright = bool === undefined ? !wasUpright : !!bool;
+      // Record OBB center before rotation so settlePiece re-centres at the same XZ after rotation
+      let cx, cz;
+      if (size) { const obb = obbFromObject(item.object, size); cx = obb.center.x; cz = obb.center.z; }
       item.object.rotation.x = setUpright ? Math.PI / 2 : 0;
-      if (size) settlePiece(item.object, size);
+      if (size) settlePiece(item.object, size, cx, cz);
       item.object.updateMatrix();
       storeUpdate(l => {
         const e = l.furniture.find(x => x.id === id);
