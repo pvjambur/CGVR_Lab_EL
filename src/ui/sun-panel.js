@@ -1,5 +1,10 @@
+// Controls the floating #daylight-panel created by shell.js.
+// mountSunPanel() attaches the slider event listener once;
+// syncSunPanel() updates the readout and slider position.
+
 let _slider = null;
 let _readout = null;
+let _onTimeChange = null;
 
 function minutesToHHMM(mins) {
   const h = Math.floor(mins / 60).toString().padStart(2, '0');
@@ -12,7 +17,21 @@ function azimuthToCompass(az) {
   return dirs[Math.round(((az % 360) + 360) % 360 / 22.5) % 16];
 }
 
-// Called by main.js to sync the slider position and readout after any sun change.
+// Called by design-mode.enter(). Attaches the slider listener once.
+export function mountSunPanel({ onTimeChange } = {}) {
+  _onTimeChange = onTimeChange;
+  if (_slider) return; // already mounted
+  _slider = document.getElementById('sun-slider');
+  _readout = document.getElementById('sun-readout');
+  if (_slider) {
+    _slider.addEventListener('input', () => {
+      const hhmm = minutesToHHMM(parseInt(_slider.value, 10));
+      _onTimeChange?.(hhmm);
+    });
+  }
+}
+
+// Called by main.js applySun() to keep the panel in sync.
 export function syncSunPanel(hhmm, sunResult) {
   if (_slider) {
     const [h, m] = hhmm.split(':').map(Number);
@@ -23,29 +42,7 @@ export function syncSunPanel(hhmm, sunResult) {
       _readout.textContent = 'Night';
     } else {
       _readout.textContent =
-        `Sun ${sunResult.altitudeDeg.toFixed(0)}°, ${azimuthToCompass(sunResult.azimuthDeg)}`;
+        `${hhmm} · ${sunResult.altitudeDeg.toFixed(0)}° ${azimuthToCompass(sunResult.azimuthDeg)}`;
     }
   }
-}
-
-// Mount into container div; calls onTimeChange(hhmm) when slider moves.
-export function mountSunPanel(container, { onTimeChange } = {}) {
-  container.innerHTML = `
-    <div class="inspector-section-title">Sun</div>
-    <div class="sun-panel-readout"></div>
-    <input type="range" class="sun-slider" min="360" max="1200" step="15" value="600" />
-    <div class="sun-labels">
-      <span>06:00</span>
-      <span>13:00</span>
-      <span>20:00</span>
-    </div>
-  `;
-
-  _slider = container.querySelector('.sun-slider');
-  _readout = container.querySelector('.sun-panel-readout');
-
-  _slider.addEventListener('input', () => {
-    const hhmm = minutesToHHMM(parseInt(_slider.value, 10));
-    if (onTimeChange) onTimeChange(hhmm);
-  });
 }

@@ -1,3 +1,4 @@
+import 'basecoat-css/all';
 import * as THREE from 'three';
 import pkg from '../package.json';
 import { params } from './core/url.js';
@@ -6,6 +7,7 @@ import { getLayout, setLayout } from './core/store.js';
 import { on } from './core/bus.js';
 import { mountShell, setActiveTab, setStatus, setPerf, showToast } from './ui/shell.js';
 import { syncSunPanel } from './ui/sun-panel.js';
+import { getAppearance, setAppearance, applyAppearance } from './ui/appearance.js';
 import { createRenderer, attachResize, startLoop, getStats } from './three/renderer.js';
 import { getMaterials } from './three/materials.js';
 import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
@@ -14,6 +16,7 @@ import { buildHouse, disposeHouse } from './three/house-builder.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls } from './modes/design-mode.js';
+import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove } from './modes/walk-mode.js';
 import { mountPlanEditor, unmountPlanEditor, planCommands } from './plan/plan-editor.js';
 import { installDebugApi } from './debug/debug-api.js';
 
@@ -25,6 +28,8 @@ const debugMode = params.debug;
 
 // ── 2. Mount shell ───────────────────────────────────────────────────────────
 const { canvas } = mountShell();
+// Re-apply appearance after shell mounts so data-* attributes stay in sync.
+applyAppearance(getAppearance());
 const viewportWrap = document.getElementById('viewport-wrap');
 
 // ── 3. Renderer, scene, camera ───────────────────────────────────────────────
@@ -103,9 +108,12 @@ function updateStatusBar() {
 
 async function enterMode(mode) {
   if (_currentMode === 'design') exitDesign();
+  if (_currentMode === 'walk') exitWalk();
   if (_currentMode === 'plan') unmountPlanEditor();
   _currentMode = mode;
   setActiveTab(mode);
+
+  if (mode !== 'design' && mode !== 'walk' && _needsRebuild) { /* rebuild deferred until a 3D mode */ }
 
   if (mode === 'design') {
     if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
@@ -113,6 +121,10 @@ async function enterMode(mode) {
     enterDesign({ camera, canvas, materials, layout: getLayout, house });
     applyView(_lastView, camera, getControls(), getLayout(), { animate: false });
     applySun(_sunTime);
+  } else if (mode === 'walk') {
+    if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
+    canvas.style.display = '';
+    enterWalk({ camera, canvas, scene, materials, house, furniture, layout: getLayout, getTime: () => _sunTime });
   } else if (mode === 'plan') {
     canvas.style.display = 'none';
     mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; } });
@@ -129,8 +141,7 @@ installDebugApi({
   getMode: () => _currentMode,
   setMode: (name) => {
     if (name === _currentMode) return;
-    if (name === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
-    if (name === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
+    if (name === 'ar') { showToast('AR mode coming in Phase 3'); return; }
     enterMode(name);
   },
   applyView: (preset) => {
@@ -158,6 +169,15 @@ installDebugApi({
   setSun: (hhmm) => applySun(hhmm),
   getDoors: () => house ? [...house.doors.values()].map(d => ({ id: d.id, open: d.open })) : [],
   plan: planCommands,
+  walk: {
+    teleport: (x, y, yawDeg = 0, pitchDeg = 0) => walkTeleport(x, y, yawDeg, pitchDeg),
+    pos: () => walkPos(),
+    move: async (f, r, seconds) => walkMove(f, r, seconds),
+  },
+  appearance: (partial) => {
+    if (partial === undefined) return getAppearance();
+    return setAppearance(partial);
+  },
 });
 
 // ── 10. layout:changed ─────────────────────────────────────────────────────────
@@ -175,8 +195,7 @@ on('layout:changed', async ({ reason }) => {
 
 // ── 11. Tab requests and sun slider ─────────────────────────────────────────────
 on('mode:request', (mode) => {
-  if (mode === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
-  if (mode === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
+  if (mode === 'ar') { showToast('AR mode coming in Phase 3'); return; }
   if (mode !== _currentMode) enterMode(mode);
 });
 on('sun:changed', (hhmm) => applySun(hhmm));
@@ -188,6 +207,10 @@ let frameCount = 0;
 startLoop((dt) => {
   if (_currentMode === 'design') {
     updateDesign(dt);
+    tickFurniture(furniture.items, dt);
+    renderer.render(scene, camera);
+  } else if (_currentMode === 'walk') {
+    updateWalk(dt);
     tickFurniture(furniture.items, dt);
     renderer.render(scene, camera);
   }

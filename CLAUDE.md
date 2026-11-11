@@ -29,6 +29,9 @@ If you have not read them in this session, read `docs/phase-0-setup/context/00_S
 4. Visual check with the chrome-devtools MCP: start `npm run dev` once in the background (port 5173) and reuse it. Open the URL in the prompt, read the console, drive the app with `window.__app`, take at most 3 screenshots. Fix any console error or wrong-looking render before reporting.
 5. Report in at most 8 lines, then the HANDOVER block. No code dumps.
 
+## Interface
+All UI uses the Basecoat component system: the shadcn/ui design system for vanilla JS and Tailwind v4, no React. The authoritative spec is `docs/uikit/docs/phase-0-setup/manifests/ui-tokens.md`; it supersedes `docs/phase-0-setup/manifests/ui-tokens.md`. Tailwind v4 and basecoat-css are allowed in this project (despite the general ban on CSS frameworks). React, Vue, Radix, Base UI and the shadcn CLI remain banned. Never hand-roll a button, input, dialog, tooltip, toast or tab that Basecoat already provides.
+
 ## Gates
 - End of each phase: `npm run smoke:pN` must print `SMOKE: GREEN`, plus the manual checklist in that phase's `SMOKE_TEST.md`.
 - If a smoke check fails, fix the cause, not the check. Changing `tests/smoke/*` needs the user's approval.

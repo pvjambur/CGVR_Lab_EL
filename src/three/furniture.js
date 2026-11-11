@@ -27,6 +27,26 @@ function setLampOn(record, on) {
   });
 }
 
+// Tag every mesh in the item so the interaction raycast can identify it.
+function tagInteractive(object, entry, cat) {
+  const partNames = new Set((cat.parts || []).map(p => p.name));
+  object.traverse(o => {
+    if (!o.isMesh) return;
+    // Walk up to find the named part ancestor.
+    let cur = o, inPart = null;
+    while (cur && cur !== object) {
+      if (partNames.has(cur.name)) { inPart = cur.name; break; }
+      cur = cur.parent;
+    }
+    if (!inPart && partNames.has(o.name)) inPart = o.name;
+    if (inPart)        o.userData.interactive = { kind: 'part',      id: entry.id, partName: inPart };
+    else if (cat.light) o.userData.interactive = { kind: 'lamp',      id: entry.id };
+    else if (cat.screen) o.userData.interactive = { kind: 'tv',       id: entry.id };
+    else if (cat.spin)   o.userData.interactive = { kind: 'fan',      id: entry.id };
+    else                 o.userData.interactive = { kind: 'furniture', id: entry.id };
+  });
+}
+
 async function buildItem(entry) {
   const object = await instantiate(entry);
   applyEntryTransform(object, entry);
@@ -46,6 +66,7 @@ async function buildItem(entry) {
     else if (cat.screen) { record.on = on; setScreenGlow(object, on); }
     else record.on = on;
   };
+  tagInteractive(object, entry, cat);
   return record;
 }
 

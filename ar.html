@@ -4,6 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('planwalk:appearance:v1') || '{}');
+        var html = document.documentElement;
+        var theme = s.theme || 'system';
+        var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) html.classList.add('dark');
+        html.dataset.theme = isDark ? 'dark' : 'light';
+        html.dataset.accent = s.accent || 'terracotta';
+        html.dataset.density = s.density || 'comfortable';
+        if (s.reduceMotion) html.dataset.reduceMotion = 'reduce';
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/src/styles.css" />
   <title>PlanWalk AR</title>
 </head>
 <body>

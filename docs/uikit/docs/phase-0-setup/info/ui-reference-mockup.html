@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlanWalk UI mockup</title>
+<link rel="stylesheet" href="./ui-reference-mockup.css">
+</head>
+<body class="bg-background text-foreground font-sans text-[13px] antialiased overflow-hidden">
+<div class="flex h-screen w-screen flex-col">
+
+  <!-- top bar -->
+  <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-sidebar px-3">
+    <div class="flex items-center gap-2 pr-2">
+      <div class="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 21V5a2 2 0 0 1 2-2h11l5 5v13"/><path d="M3 13h8"/><path d="M11 13V3"/></svg>
+      </div>
+      <span class="font-semibold tracking-tight">PlanWalk</span>
+    </div>
+
+    <div class="tabs"><nav role="tablist" aria-orientation="horizontal">
+      <button type="button" role="tab" aria-selected="false">Plan</button>
+      <button type="button" role="tab" aria-selected="true">Design</button>
+      <button type="button" role="tab" aria-selected="false">Walk</button>
+      <button type="button" role="tab" aria-selected="false">AR</button>
+    </nav></div>
+
+    <div class="ml-auto flex items-center gap-2">
+      <span class="text-muted-foreground">Sample 2BHK, Bengaluru</span>
+      <span class="badge badge-secondary">saved</span>
+      <button class="btn" data-size="sm" data-variant="outline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        Save
+      </button>
+      <button class="btn" data-size="sm" data-variant="primary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+        Share in AR
+      </button>
+    </div>
+  </header>
+
+  <div class="flex min-h-0 flex-1">
+
+    <!-- tool rail -->
+    <aside class="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar py-2">
+      <button class="btn" data-size="icon" data-variant="outline" data-tooltip="Select" data-side="right" aria-label="Select"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></button>
+      <button class="btn" data-size="icon" data-variant="ghost" data-tooltip="Add furniture" data-side="right" aria-label="Add furniture"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 13h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></svg></button>
+      <button class="btn" data-size="icon" data-variant="ghost" data-tooltip="Add light" data-side="right" aria-label="Add light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 1 4 12.7V18H8v-3.3A7 7 0 0 1 12 2z"/></svg></button>
+      <button class="btn" data-size="icon" data-variant="ghost" data-tooltip="Fit test" data-side="right" aria-label="Fit test"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
+      <div class="my-1 h-px w-7 bg-border"></div>
+      <button class="btn" data-size="icon" data-variant="ghost" data-tooltip="Views" data-side="right" aria-label="Views"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <div class="mt-auto"><button class="btn" data-size="icon" data-variant="ghost" data-tooltip="Help" data-side="right" aria-label="Help"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17h.01"/></svg></button></div>
+    </aside>
+
+    <!-- viewport -->
+    <main class="relative min-w-0 flex-1 overflow-hidden" style="background:
+      radial-gradient(120% 90% at 30% 10%, oklch(0.92 0.02 230) 0%, oklch(0.84 0.03 230) 45%, oklch(0.62 0.05 140) 46%, oklch(0.56 0.05 140) 100%);">
+
+      <!-- floating view switcher -->
+      <div class="pw-glass absolute left-3 top-3 flex items-center gap-1 rounded-lg p-1 shadow-sm">
+        <button class="btn" data-size="xs" data-variant="primary">Iso</button>
+        <button class="btn" data-size="xs" data-variant="ghost">Top</button>
+        <button class="btn" data-size="xs" data-variant="ghost">Front</button>
+        <span class="mx-1 h-5 w-px bg-border"></span>
+        <button class="btn" data-size="xs" data-variant="ghost">Living</button>
+        <button class="btn" data-size="xs" data-variant="ghost">Master</button>
+        <button class="btn" data-size="xs" data-variant="ghost">Kitchen</button>
+      </div>
+
+      <!-- sun control -->
+      <div class="pw-glass absolute bottom-3 left-3 w-72 rounded-lg p-3 shadow-sm">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="flex items-center gap-1.5 font-medium">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+            Daylight
+          </span>
+          <span class="pw-num text-muted-foreground">16:30 · 24° SW</span>
+        </div>
+        <input type="range" min="360" max="1200" value="990" class="input w-full" aria-label="Time of day">
+        <div class="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>06:00</span><span>13:00</span><span>20:00</span></div>
+      </div>
+
+      <!-- fit test callout -->
+      <div class="pw-glass absolute right-3 top-3 w-64 rounded-lg p-3 shadow-sm">
+        <div class="flex items-start gap-2">
+          <svg class="pw-fit-bad mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+          <div>
+            <div class="pw-fit-bad font-medium">Will not fit</div>
+            <div class="text-muted-foreground">Blocked by <span class="kbd">D2 leaf</span> and <span class="kbd">D2 jamb</span>. Clear gap 86 cm, sofa depth 95 cm.</div>
+            <button class="btn mt-2" data-size="xs" data-variant="outline">Stand upright <span class="kbd ml-1">U</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- command hint -->
+      <div class="pw-glass absolute bottom-3 right-3 flex items-center gap-2 rounded-full px-3 py-1.5 text-muted-foreground shadow-sm">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        Search anything <span class="kbd">Ctrl</span><span class="kbd">K</span>
+      </div>
+    </main>
+
+    <!-- inspector -->
+    <aside class="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-sidebar p-3">
+      <div class="card">
+        <header>
+          <h2 class="flex items-center justify-between">Sofa (3 seat) <span class="badge badge-outline">F5</span></h2>
+          <p class="pw-num">2.10 × 0.82 × 0.95 m</p>
+        </header>
+        <section class="grid grid-cols-3 gap-2">
+          <div class="field"><label class="label text-[11px]" for="px">X</label><input id="px" class="input pw-num" value="3.34"></div>
+          <div class="field"><label class="label text-[11px]" for="py">Y</label><input id="py" class="input pw-num" value="4.00"></div>
+          <div class="field"><label class="label text-[11px]" for="pr">Yaw</label><input id="pr" class="input pw-num" value="90"></div>
+        </section>
+        <footer class="flex gap-2">
+          <button class="btn flex-1" data-size="sm" data-variant="outline">Centre in doorway</button>
+          <button class="btn" data-size="sm" data-variant="outline">Duplicate</button>
+        </footer>
+      </div>
+
+      <div class="card">
+        <header><h2>Transformation matrix</h2><p>M = T · R<sub>y</sub> · R<sub>x</sub> · S</p></header>
+        <section>
+          <pre class="pw-num overflow-x-auto rounded-md bg-muted p-2 text-[11px] leading-5">[  0.00  <span class="text-primary">1.00</span>  0.00  <span class="text-primary">2.93</span> ]
+[  0.00  0.00 <span class="text-primary">-1.00</span>  <span class="text-primary">0.47</span> ]
+[ <span class="text-primary">-1.00</span>  0.00  0.00  <span class="text-primary">4.00</span> ]
+[  0.00  0.00  0.00  1.00 ]</pre>
+          <div class="mt-2 flex gap-2">
+            <button class="btn flex-1" data-size="xs" data-variant="secondary">Apply</button>
+            <button class="btn flex-1" data-size="xs" data-variant="ghost">Animate</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="card">
+        <header><h2>Interactive parts</h2></header>
+        <section class="flex flex-col gap-2.5">
+          <label class="flex items-center justify-between gap-2"><span>Master bedroom door</span><input type="checkbox" role="switch" class="input" checked></label>
+          <label class="flex items-center justify-between gap-2"><span>Wardrobe doors</span><input type="checkbox" role="switch" class="input"></label>
+          <label class="flex items-center justify-between gap-2"><span>Ceiling fan</span><input type="checkbox" role="switch" class="input" checked></label>
+          <div class="field"><label class="label text-[11px]" for="li">Ceiling light · 20 cd</label><input id="li" type="range" min="0" max="60" value="20" class="input w-full"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- status bar -->
+  <footer class="flex h-7 shrink-0 items-center gap-3 border-t border-border bg-sidebar px-3 text-[11px] text-muted-foreground">
+    <span>6 rooms</span><span class="opacity-40">·</span><span>19 walls</span><span class="opacity-40">·</span><span>37 items</span>
+    <span class="opacity-40">·</span><span class="pw-num">16:30</span>
+    <span class="ml-auto flex items-center gap-2">
+      <span class="pw-num">519 draw calls</span><span class="opacity-40">·</span><span class="pw-num">60 fps</span>
+      <span class="badge badge-secondary">Phase 1</span>
+    </span>
+  </footer>
+</div>
+
+<!-- toast -->
+<div class="toaster" data-align="center">
+  <div class="toast" role="status">
+    <div class="toast-content">
+      <section>
+        <h2>Living and Dining light on</h2>
+        <p>Switch on wall W7 · press E again to turn off</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script type="module">import "basecoat-css/tabs"; import "basecoat-css/toast";</script>
+</body>
+</html>

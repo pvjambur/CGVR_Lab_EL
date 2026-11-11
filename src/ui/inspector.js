@@ -1,14 +1,15 @@
 // Form-builder helpers for the inspector panel (Phase 2).
-// Returns DOM nodes; not wired to any state machine yet.
+// Returns DOM nodes using Basecoat card/field markup.
 
 export function field(label, type, value, onChange) {
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:10px';
+  wrap.className = 'field';
   const lbl = document.createElement('label');
+  lbl.className = 'label text-[11px]';
   lbl.textContent = label;
-  lbl.style.cssText = 'font-size:12px;color:var(--ink-2)';
   const inp = document.createElement('input');
   inp.type = type || 'text';
+  inp.className = 'input pw-num';
   inp.value = value ?? '';
   if (onChange) inp.addEventListener('change', () => onChange(inp.value));
   wrap.appendChild(lbl);
@@ -17,12 +18,25 @@ export function field(label, type, value, onChange) {
 }
 
 export function section(title, children) {
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'margin-bottom:16px';
-  const h = document.createElement('div');
-  h.className = 'inspector-section-title';
-  h.textContent = title;
-  wrap.appendChild(h);
-  for (const child of children) wrap.appendChild(child);
-  return wrap;
+  const card = document.createElement('div');
+  card.className = 'card';
+  const header = document.createElement('header');
+  const h2 = document.createElement('h2');
+  h2.textContent = title;
+  header.appendChild(h2);
+  const sec = document.createElement('section');
+  for (const child of children) sec.appendChild(child);
+  card.appendChild(header);
+  card.appendChild(sec);
+  return card;
+}
+
+// Empty state shown when nothing is selected.
+export function emptyState(message = 'Nothing selected') {
+  const div = document.createElement('div');
+  div.className = 'empty';
+  const p = document.createElement('p');
+  p.textContent = message;
+  div.appendChild(p);
+  return div;
 }

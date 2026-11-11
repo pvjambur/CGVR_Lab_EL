@@ -72,7 +72,12 @@ export function buildRoomLights(layout, group, templates) {
     if (fixtureTpl) {
       fixture = fixtureTpl.clone(true);
       fixture.position.set(lt.x, H, lt.y);
-      fixture.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).length > 1 ? o.material.map(m => m.clone()) : o.material.clone(); });
+      fixture.traverse(o => {
+        if (o.isMesh) {
+          o.material = [].concat(o.material).length > 1 ? o.material.map(m => m.clone()) : o.material.clone();
+          o.userData.interactive = { kind: 'switch', id: lt.id };
+        }
+      });
       setFixtureEmissive(fixture, lt.on ? lt.color : null);
       group.add(fixture);
     }
