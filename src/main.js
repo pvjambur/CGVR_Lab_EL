@@ -1,145 +1,213 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import {
-  wallPieces, pieceToBox, boxWithWorldUVs,
-  floorGeometry, ceilingGeometry, polygonCentroid,
-} from './core/geometry.js';
-import { buildDoorModel, setDoorOpen } from './core/door-model.js';
+import pkg from '../package.json';
+import { params } from './core/url.js';
+import { createEmptyLayout, validateLayout } from './core/schema.js';
+import { getLayout, setLayout } from './core/store.js';
+import { on, emit } from './core/bus.js';
+import { mountShell, setActiveTab, setStatus, setPerf, showToast } from './ui/shell.js';
+import { mountSunPanel, syncSunPanel } from './ui/sun-panel.js';
+import { createRenderer, attachResize, startLoop, getStats } from './three/renderer.js';
+import { getMaterials } from './three/materials.js';
+import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
+import { createEnvironment, setSunTime } from './three/lights.js';
+import { buildHouse, disposeHouse } from './three/house-builder.js';
+import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
+import { applyView, listViews } from './three/views.js';
+import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls } from './modes/design-mode.js';
+import { installDebugApi } from './debug/debug-api.js';
 
-const L = await (await fetch('/samples/2bhk.json')).json();
-const H = L.defaults.wallHeight;
+// ── 1. Parse params ──────────────────────────────────────────────────────────
+const startMode = params.mode || 'design';
+const startView = params.view || 'iso';
+const startTime = params.t || '10:00';
+const debugMode = params.debug;
 
-const canvas = document.getElementById('viewport');
-const W = window.innerWidth, HH = window.innerHeight;
-canvas.width = W; canvas.height = HH;
+// ── 2. Mount shell ───────────────────────────────────────────────────────────
+const { canvas } = mountShell();
+setActiveTab('design'); // only design mode is functional in Phase 1
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(1);
-renderer.setSize(W, HH);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-
+// ── 3. Renderer, scene, camera ───────────────────────────────────────────────
+const renderer = createRenderer(canvas);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xbfd6ea);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+attachResize(canvas, camera);
 
-const camera = new THREE.PerspectiveCamera(50, W / HH, 0.05, 200);
-camera.position.set(-4, 13, 17);
-camera.lookAt(5, 0, 4.5);
+// ── 4. Shared materials + environment ────────────────────────────────────────
+const materials = getMaterials(renderer);
+createEnvironment(scene);
 
-// Ground
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60),
-  new THREE.MeshStandardMaterial({ color: 0x8d9a78, roughness: 1 }),
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.set(5, -0.01, 4.5);
-ground.receiveShadow = true;
-scene.add(ground);
+// ── 5. Load catalog ──────────────────────────────────────────────────────────
+const catalog = await loadCatalog('/models/');
 
-// Walls
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.95 });
-const wallTopMat = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 1 });
-const house = new THREE.Group();
-scene.add(house);
+// ── 6. Load initial layout ───────────────────────────────────────────────────
+async function fetchLayoutSource(which) {
+  if (which === 'empty') return createEmptyLayout();
+  if (which === 'saved') {
+    const saved = localStorage.getItem('planwalk:layout');
+    if (saved) try { return JSON.parse(saved); } catch {}
+    return fetchLayoutSource('sample');
+  }
+  return (await fetch('/samples/2bhk.json')).json();
+}
 
-for (const w of L.walls) {
-  const openings = L.openings.filter(o => o.wall === w.id);
-  for (const p of wallPieces(w, openings, H)) {
-    const b = pieceToBox(w, p);
-    const mesh = new THREE.Mesh(
-      boxWithWorldUVs(...b.size, 1),
-      [wallMat, wallMat, wallTopMat, wallMat, wallMat, wallMat],
-    );
-    mesh.position.set(...b.center);
-    mesh.rotation.y = b.rotY;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    house.add(mesh);
+const layoutSource = params.layout || (localStorage.getItem('planwalk:layout') ? 'saved' : 'sample');
+const rawLayout = await fetchLayoutSource(layoutSource);
+
+// ── 7. Validate and store (before the layout:changed listener is registered) ─
+{
+  const v = validateLayout(rawLayout, catalog);
+  if (v.errors.length) console.warn('PlanWalk: layout errors', v.errors);
+}
+setLayout(rawLayout, { record: false });
+
+// ── 8. Build scene ───────────────────────────────────────────────────────────
+let house = null;
+let furniture = null;
+
+async function buildScene(layout) {
+  if (house)     { scene.remove(house.group);     disposeHouse(house); }
+  if (furniture) { scene.remove(furniture.group); disposeFurniture(furniture); }
+
+  const needed = [...new Set([
+    ...layout.furniture.map(f => f.type),
+    'door_interior', 'door_main', 'ceiling_light',
+  ])];
+  const templates = await preloadTemplates(needed);
+
+  house = buildHouse(layout, materials, templates);
+  scene.add(house.group);
+
+  furniture = await buildFurniture(layout);
+  scene.add(furniture.group);
+}
+
+await buildScene(getLayout());
+
+// ── 9. Enter design mode ─────────────────────────────────────────────────────
+let _currentMode = 'design';
+
+function enterMode(mode) {
+  _currentMode = mode;
+  setActiveTab(mode);
+
+  if (mode === 'design') {
+    enterDesign({ camera, canvas, materials, layout: getLayout, house });
   }
 }
 
-// Floors and ceilings
-const floorMat = new THREE.MeshStandardMaterial({ color: 0xd4c8a8, roughness: 0.8 });
-const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ef, roughness: 1 });
-const rooms = Object.fromEntries(L.rooms.map(r => [r.id, r]));
+enterMode('design');
 
-for (const r of L.rooms) {
-  const floor = new THREE.Mesh(floorGeometry(r.poly), floorMat);
-  floor.receiveShadow = true;
-  house.add(floor);
-  const cm = ceilMat.clone();
-  cm.colorWrite = false;
-  cm.depthWrite = false;
-  const ceil = new THREE.Mesh(ceilingGeometry(r.poly, H), cm);
-  ceil.castShadow = true;
-  house.add(ceil);
+// ── 10. Apply start view and time ─────────────────────────────────────────────
+let _sunTime = startTime;
+
+function applySun(hhmm) {
+  const result = setSunTime(hhmm, getLayout());
+  _sunTime = hhmm;
+  syncSunPanel(hhmm, result);
+  updateStatusBar();
+  return result;
 }
 
-// Lights
-const hemi = new THREE.HemisphereLight(0xdfeaff, 0xb8ad9c, 1.6);
-scene.add(hemi);
+function updateStatusBar() {
+  const l = getLayout();
+  if (!l) return;
+  setStatus(`${l.rooms.length} rooms . ${l.walls.length} walls . ${l.furniture.length} items . ${_sunTime}`);
+}
 
-const sun = new THREE.DirectionalLight(0xfff4e0, 3.0);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 60 });
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.02;
-sun.target.position.set(5, 0, 4.5);
-scene.add(sun.target);
-sun.position.set(5 + 10, 20, 4.5 - 15);
-scene.add(sun);
+// Give design-mode a moment to create controls before applying view
+applySun(startTime);
+applyView(startView, camera, getControls(), getLayout(), { animate: false });
+// Initial sun-panel readout (slider and readout both synced)
+syncSunPanel(startTime, setSunTime(startTime, getLayout()));
+updateStatusBar();
 
-// Door and furniture models
-const loader = new GLTFLoader();
-const loadGlb = async (type) => (await loader.loadAsync(`/models/${type}.glb`)).scene;
+// ── 11. Debug API ─────────────────────────────────────────────────────────────
+installDebugApi({
+  version: pkg.version,
+  getStats,
+  getMode: () => _currentMode,
+  setMode: (name) => {
+    if (name === _currentMode) return;
+    if (name === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
+    if (name === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
+    if (name === 'plan') { showToast('Plan mode coming in Phase 2'); return; }
+    enterMode(name);
+  },
+  applyView: (preset) => {
+    const ok = applyView(preset, camera, getControls(), getLayout(), { animate: false });
+    return ok ? preset : listViews(getLayout());
+  },
+  getLayout,
+  load: async (nameOrObject) => {
+    let layout;
+    if (nameOrObject === 'sample') {
+      layout = await (await fetch('/samples/2bhk.json')).json();
+    } else if (nameOrObject === 'empty') {
+      layout = createEmptyLayout();
+    } else if (nameOrObject && typeof nameOrObject === 'object') {
+      layout = nameOrObject;
+    } else {
+      return { ok: false, errors: [`Unknown layout name: ${nameOrObject}`] };
+    }
+    const v = validateLayout(layout, catalog);
+    if (v.errors.length) return { ok: false, errors: v.errors };
+    setLayout(layout, { record: true, reason: 'load' });
+    return { ok: true };
+  },
+  validate: () => validateLayout(getLayout(), catalog),
+  getAssets: () => {
+    const s = assetStatus();
+    return { catalog: s.catalog, loaded: s.loaded, failed: s.failed };
+  },
+  setSun: (hhmm) => applySun(hhmm),
+  getDoors: () => house ? [...house.doors.values()].map(d => ({ id: d.id, open: d.open })) : [],
+});
 
-const doorIntTpl = await loadGlb('door_interior');
-const doorMainTpl = await loadGlb('door_main');
-
-for (const o of L.openings) {
-  const w = L.walls.find(x => x.id === o.wall);
-  if (o.kind === 'door') {
-    const tpl = o.id === 'D1' ? doorMainTpl : doorIntTpl;
-    const d = buildDoorModel(tpl, w, o, polygonCentroid(rooms[o.swingInto].poly));
-    setDoorOpen(d, o.id === 'D1' ? 0.75 : 1);
-    d.object.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-    house.add(d.object);
+// ── 12. layout:changed → rebuild ─────────────────────────────────────────────
+on('layout:changed', async ({ reason }) => {
+  if (reason === '' || reason === undefined) return; // boot-time call
+  const layout = getLayout();
+  const v = validateLayout(layout, catalog);
+  if (v.errors.length) {
+    setStatus(v.errors[0], { error: true });
+    return; // keep old scene
   }
-}
+  exitDesign();
+  await buildScene(layout);
+  enterMode('design');
+  applyView('iso', camera, getControls(), layout, { animate: false });
+  applySun(_sunTime);
+  window.__app.ready = false;
+  setTimeout(() => { window.__app.ready = true; }, 0);
+});
 
-const catalog = await (await fetch('/models/catalog.json')).json();
-const tplCache = {};
-for (const f of L.furniture) {
-  if (!tplCache[f.type]) tplCache[f.type] = await loadGlb(f.type);
-  const obj = tplCache[f.type].clone(true);
-  obj.rotation.order = 'YXZ';
-  obj.rotation.set(...f.rot.map(THREE.MathUtils.degToRad));
-  obj.position.set(f.x, f.elev, f.y);
-  if (f.scale) obj.scale.set(...f.scale);
-  obj.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-  scene.add(obj);
-}
+// ── 13. Mode tab requests (non-design tabs) ───────────────────────────────────
+on('mode:request', (mode) => {
+  if (mode === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
+  if (mode === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
+  if (mode === 'plan') { showToast('Plan mode coming in Phase 2'); return; }
+  if (mode !== _currentMode) enterMode(mode);
+});
 
-const ceilLightTpl = await loadGlb('ceiling_light');
-for (const l of L.lights) {
-  const fx = ceilLightTpl.clone(true);
-  fx.position.set(l.x, H, l.y);
-  scene.add(fx);
-  const pl = new THREE.PointLight(l.color, l.intensity, 0, 2);
-  pl.position.set(l.x, l.h, l.y);
-  scene.add(pl);
-}
+// ── 14. Sun slider ────────────────────────────────────────────────────────────
+on('sun:changed', (hhmm) => { applySun(hhmm); });
 
-renderer.render(scene, camera);
+// ── 15. Render loop ───────────────────────────────────────────────────────────
+let firstFrame = true;
+let frameCount = 0;
 
-window.__app = {
-  ready: true,
-  stats: () => ({
-    calls: renderer.info.render.calls,
-    triangles: renderer.info.render.triangles,
-  }),
-};
+startLoop((dt) => {
+  updateDesign(dt);
+  tickFurniture(furniture.items, dt);
+  renderer.render(scene, camera);
+
+  if (firstFrame) {
+    firstFrame = false;
+    window.__app.ready = true;
+  }
+
+  if (debugMode && ++frameCount % 60 === 0) {
+    const s = getStats();
+    setPerf(`fps ${Math.round(s.fps)} . calls ${s.calls}`);
+  }
+});
