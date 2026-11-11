@@ -1,0 +1,1262 @@
+{
+  "version": 1,
+  "name": "Sample 2BHK, Bengaluru (about 1000 sq ft)",
+  "units": "m",
+  "northDeg": 0,
+  "location": {
+    "label": "Bengaluru",
+    "lat": 12.9716,
+    "lon": 77.5946,
+    "utcOffsetMin": 330
+  },
+  "defaults": {
+    "wallHeight": 3.0,
+    "extT": 0.23,
+    "intT": 0.115,
+    "doorHeight": 2.1
+  },
+  "plan": {
+    "image": "/samples/2bhk-plan.png",
+    "pxPerM": 80,
+    "originPx": [
+      80,
+      80
+    ]
+  },
+  "spawn": {
+    "x": 6.4,
+    "y": 10.4,
+    "yawDeg": 0
+  },
+  "walls": [
+    {
+      "id": "W1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        4,
+        0
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W2",
+      "a": [
+        4,
+        0
+      ],
+      "b": [
+        6,
+        0
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W3",
+      "a": [
+        6,
+        0
+      ],
+      "b": [
+        10,
+        0
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W4",
+      "a": [
+        10,
+        0
+      ],
+      "b": [
+        10,
+        4
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W5",
+      "a": [
+        10,
+        4
+      ],
+      "b": [
+        10,
+        9
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W6",
+      "a": [
+        10,
+        9
+      ],
+      "b": [
+        7.5,
+        9
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W7",
+      "a": [
+        7.5,
+        9
+      ],
+      "b": [
+        0,
+        9
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W8",
+      "a": [
+        0,
+        9
+      ],
+      "b": [
+        0,
+        4
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W9",
+      "a": [
+        0,
+        4
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "t": 0.23
+    },
+    {
+      "id": "W10",
+      "a": [
+        0,
+        4
+      ],
+      "b": [
+        4,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W11",
+      "a": [
+        4,
+        4
+      ],
+      "b": [
+        6,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W12",
+      "a": [
+        6,
+        4
+      ],
+      "b": [
+        7.5,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W13",
+      "a": [
+        7.5,
+        4
+      ],
+      "b": [
+        10,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W14",
+      "a": [
+        4,
+        0
+      ],
+      "b": [
+        4,
+        2.2
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W15",
+      "a": [
+        4,
+        2.2
+      ],
+      "b": [
+        4,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W16",
+      "a": [
+        6,
+        0
+      ],
+      "b": [
+        6,
+        2.2
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W17",
+      "a": [
+        6,
+        2.2
+      ],
+      "b": [
+        6,
+        4
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W18",
+      "a": [
+        4,
+        2.2
+      ],
+      "b": [
+        6,
+        2.2
+      ],
+      "t": 0.115
+    },
+    {
+      "id": "W19",
+      "a": [
+        7.5,
+        4
+      ],
+      "b": [
+        7.5,
+        9
+      ],
+      "t": 0.115
+    }
+  ],
+  "openings": [
+    {
+      "id": "D1",
+      "wall": "W7",
+      "kind": "door",
+      "offset": 1.1,
+      "width": 1.2,
+      "height": 2.1,
+      "sill": 0,
+      "hinge": "end",
+      "swingInto": "R5",
+      "label": "Main door"
+    },
+    {
+      "id": "D2",
+      "wall": "W10",
+      "kind": "door",
+      "offset": 3.35,
+      "width": 1.0,
+      "height": 2.1,
+      "sill": 0,
+      "hinge": "end",
+      "swingInto": "R1",
+      "label": "Master bedroom door"
+    },
+    {
+      "id": "D3",
+      "wall": "W11",
+      "kind": "door",
+      "offset": 1.0,
+      "width": 0.8,
+      "height": 2.1,
+      "sill": 0,
+      "hinge": "start",
+      "swingInto": "R3",
+      "label": "Common bath door"
+    },
+    {
+      "id": "D4",
+      "wall": "W12",
+      "kind": "door",
+      "offset": 0.75,
+      "width": 1.0,
+      "height": 2.1,
+      "sill": 0,
+      "hinge": "start",
+      "swingInto": "R4",
+      "label": "Bedroom 2 door"
+    },
+    {
+      "id": "D5",
+      "wall": "W14",
+      "kind": "door",
+      "offset": 1.6,
+      "width": 0.8,
+      "height": 2.1,
+      "sill": 0,
+      "hinge": "end",
+      "swingInto": "R2",
+      "label": "Attached bath door"
+    },
+    {
+      "id": "O1",
+      "wall": "W19",
+      "kind": "opening",
+      "offset": 2.0,
+      "width": 1.2,
+      "height": 2.1,
+      "sill": 0,
+      "label": "Kitchen opening"
+    },
+    {
+      "id": "N1",
+      "wall": "W1",
+      "kind": "window",
+      "offset": 2.0,
+      "width": 1.5,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "id": "N2",
+      "wall": "W9",
+      "kind": "window",
+      "offset": 2.0,
+      "width": 1.2,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "id": "N3",
+      "wall": "W3",
+      "kind": "window",
+      "offset": 2.0,
+      "width": 1.5,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "id": "N4",
+      "wall": "W4",
+      "kind": "window",
+      "offset": 2.0,
+      "width": 1.2,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "id": "N5",
+      "wall": "W2",
+      "kind": "window",
+      "offset": 1.0,
+      "width": 0.6,
+      "height": 0.6,
+      "sill": 1.6
+    },
+    {
+      "id": "N6",
+      "wall": "W5",
+      "kind": "window",
+      "offset": 2.5,
+      "width": 1.2,
+      "height": 1.0,
+      "sill": 1.05
+    },
+    {
+      "id": "N7",
+      "wall": "W8",
+      "kind": "window",
+      "offset": 2.5,
+      "width": 1.8,
+      "height": 1.5,
+      "sill": 0.6
+    },
+    {
+      "id": "N8",
+      "wall": "W7",
+      "kind": "window",
+      "offset": 5.0,
+      "width": 1.5,
+      "height": 1.2,
+      "sill": 0.9
+    }
+  ],
+  "rooms": [
+    {
+      "id": "R1",
+      "name": "Master Bedroom",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "floor": "wood"
+    },
+    {
+      "id": "R2",
+      "name": "Attached Bath",
+      "poly": [
+        [
+          4,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          6,
+          2.2
+        ],
+        [
+          4,
+          2.2
+        ]
+      ],
+      "floor": "tileSmall"
+    },
+    {
+      "id": "R3",
+      "name": "Common Bath",
+      "poly": [
+        [
+          4,
+          2.2
+        ],
+        [
+          6,
+          2.2
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ],
+      "floor": "tileSmall"
+    },
+    {
+      "id": "R4",
+      "name": "Bedroom 2",
+      "poly": [
+        [
+          6,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          6,
+          4
+        ]
+      ],
+      "floor": "wood"
+    },
+    {
+      "id": "R5",
+      "name": "Living and Dining",
+      "poly": [
+        [
+          0,
+          4
+        ],
+        [
+          7.5,
+          4
+        ],
+        [
+          7.5,
+          9
+        ],
+        [
+          0,
+          9
+        ]
+      ],
+      "floor": "tileLarge"
+    },
+    {
+      "id": "R6",
+      "name": "Kitchen",
+      "poly": [
+        [
+          7.5,
+          4
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          7.5,
+          9
+        ]
+      ],
+      "floor": "tileMatte"
+    }
+  ],
+  "lights": [
+    {
+      "id": "L1",
+      "room": "R1",
+      "x": 2.0,
+      "y": 3.2,
+      "h": 2.55,
+      "intensity": 20,
+      "color": "#ffd6a0",
+      "on": true,
+      "switch": {
+        "wall": "W10",
+        "offset": 2.7
+      }
+    },
+    {
+      "id": "L2",
+      "room": "R2",
+      "x": 5.0,
+      "y": 1.1,
+      "h": 2.55,
+      "intensity": 12,
+      "color": "#f4f8ff",
+      "on": false,
+      "switch": {
+        "wall": "W14",
+        "offset": 1.05
+      }
+    },
+    {
+      "id": "L3",
+      "room": "R3",
+      "x": 5.0,
+      "y": 3.1,
+      "h": 2.55,
+      "intensity": 12,
+      "color": "#f4f8ff",
+      "on": false,
+      "switch": {
+        "wall": "W11",
+        "offset": 1.55
+      }
+    },
+    {
+      "id": "L4",
+      "room": "R4",
+      "x": 8.0,
+      "y": 3.0,
+      "h": 2.55,
+      "intensity": 20,
+      "color": "#ffd6a0",
+      "on": true,
+      "switch": {
+        "wall": "W12",
+        "offset": 1.35
+      }
+    },
+    {
+      "id": "L5",
+      "room": "R5",
+      "x": 4.6,
+      "y": 7.0,
+      "h": 2.55,
+      "intensity": 30,
+      "color": "#fff1dc",
+      "on": true,
+      "switch": {
+        "wall": "W7",
+        "offset": 1.8
+      }
+    },
+    {
+      "id": "L6",
+      "room": "R6",
+      "x": 8.75,
+      "y": 6.5,
+      "h": 2.55,
+      "intensity": 22,
+      "color": "#f4f8ff",
+      "on": true,
+      "switch": {
+        "wall": "W19",
+        "offset": 2.8
+      }
+    }
+  ],
+  "furniture": [
+    {
+      "id": "F1",
+      "type": "tv_unit",
+      "x": 1.4,
+      "y": 4.29,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F2",
+      "type": "tv",
+      "x": 1.4,
+      "y": 4.2,
+      "elev": 0.501,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F3",
+      "type": "rug",
+      "x": 1.4,
+      "y": 5.8,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F4",
+      "type": "coffee_table",
+      "x": 1.4,
+      "y": 5.7,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F5",
+      "type": "sofa",
+      "x": 1.4,
+      "y": 6.9,
+      "elev": 0,
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F6",
+      "type": "armchair",
+      "x": 2.9,
+      "y": 5.7,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F7",
+      "type": "floor_lamp",
+      "x": 0.3,
+      "y": 7.7,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F8",
+      "type": "plant",
+      "x": 0.45,
+      "y": 8.5,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F9",
+      "type": "dining_table",
+      "x": 4.6,
+      "y": 7.0,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F10",
+      "type": "dining_chair",
+      "x": 4.2,
+      "y": 6.3,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F11",
+      "type": "dining_chair",
+      "x": 5.0,
+      "y": 6.3,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F12",
+      "type": "dining_chair",
+      "x": 4.2,
+      "y": 7.7,
+      "elev": 0,
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F13",
+      "type": "dining_chair",
+      "x": 5.0,
+      "y": 7.7,
+      "elev": 0,
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F14",
+      "type": "ceiling_fan",
+      "x": 1.6,
+      "y": 6.2,
+      "elev": 3.0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F15",
+      "type": "bed_double",
+      "x": 1.15,
+      "y": 2.0,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F16",
+      "type": "side_table",
+      "x": 0.33,
+      "y": 0.85,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F17",
+      "type": "table_lamp",
+      "x": 0.33,
+      "y": 0.85,
+      "elev": 0.551,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F18",
+      "type": "side_table",
+      "x": 0.33,
+      "y": 3.15,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F19",
+      "type": "wardrobe",
+      "x": 3.34,
+      "y": 0.43,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F20",
+      "type": "ceiling_fan",
+      "x": 2.0,
+      "y": 2.0,
+      "elev": 3.0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F21",
+      "type": "bed_single",
+      "x": 8.8,
+      "y": 1.125,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F22",
+      "type": "side_table",
+      "x": 9.62,
+      "y": 0.335,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F23",
+      "type": "desk",
+      "x": 9.575,
+      "y": 3.0,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F24",
+      "type": "desk_chair",
+      "x": 8.95,
+      "y": 3.0,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F25",
+      "type": "wardrobe",
+      "x": 6.3675,
+      "y": 1.5,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F26",
+      "type": "ceiling_fan",
+      "x": 8.0,
+      "y": 2.0,
+      "elev": 3.0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F27",
+      "type": "fridge",
+      "x": 9.525,
+      "y": 4.46,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F28",
+      "type": "kitchen_cabinet",
+      "x": 9.575,
+      "y": 5.17,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F29",
+      "type": "stove",
+      "x": 9.575,
+      "y": 5.772,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F30",
+      "type": "kitchen_sink",
+      "x": 9.575,
+      "y": 6.374,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F31",
+      "type": "kitchen_cabinet",
+      "x": 9.575,
+      "y": 6.976,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F32",
+      "type": "kitchen_cabinet",
+      "x": 9.575,
+      "y": 7.578,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F33",
+      "type": "washer",
+      "x": 8.2,
+      "y": 8.57,
+      "elev": 0,
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F34",
+      "type": "toilet",
+      "x": 5.4,
+      "y": 0.45,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F35",
+      "type": "bathroom_sink",
+      "x": 5.7075,
+      "y": 1.5,
+      "elev": 0,
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F36",
+      "type": "toilet",
+      "x": 5.5,
+      "y": 2.5925,
+      "elev": 0,
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "F37",
+      "type": "bathroom_sink",
+      "x": 4.2925,
+      "y": 2.75,
+      "elev": 0,
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# Viva preparation (likely questions, short answers)
+
+1. Why homogeneous coordinates? Translation is not a linear map in 3D. Adding w = 1 makes translation, rotation and scaling all 4x4 matrix multiplications, so they compose into one matrix.
+2. What order do you apply transforms in? M = T x Ry x Rx x S: scale, then tilt, then yaw, then move. Changing the order changes the result, which the matrix panel can show live.
+3. How does collision work while walking? The player is a capsule (two hemispheres and a cylinder, radius 0.3 m). Walls and furniture are triangles in an octree. Each frame, the capsule moves in 5 substeps and is pushed out along the contact normal by the penetration depth, horizontally only.
+4. Why an octree? It partitions space so each test only checks nearby triangles instead of all of them.
+5. How does the fit test work? Oriented bounding boxes. Each wall piece, door leaf and furniture item is an OBB. Two OBBs intersect unless a separating axis exists among their 15 candidate axes (separating axis theorem).
+6. Why OBB and not AABB? An axis-aligned box of a rotated sofa is much bigger than the sofa, so it would report false collisions at a door. OBBs rotate with the object.
+7. What was hard? Three.js's OBB transform adds the translation without rotating an offset box centre, so a tilted sofa was tested in the wrong place. We wrote helpers that transform the centre correctly and a test that compares OBB corners with ground truth. Second: the library models use different scales on each axis; scaling a parent non-uniformly makes a rotating child (a fridge door) shear, so our pipeline bakes each part's transform and scale into its vertices and keeps only a translation at the hinge.
+8. How are walls generated? Each wall is split at its openings into solid pieces, a sill under each window and a lintel over each opening. Ends are extended by half the thickness so corners close.
+9. How is the sun computed? From latitude, longitude and local time with the suncalc library (altitude and azimuth), converted to a direction vector in the scene and used for a directional light with shadow mapping.
+10. Shadow mapping in one line? Render depth from the light, then for each pixel compare its depth from the light with the stored depth to decide if it is in shadow.
+11. How does AR work here? The phone rebuilds the house from the link with the same code, exports glTF binary, and model-viewer places it using WebXR hit-testing on a detected plane (ARCore on Android, ARKit through Quick Look on iPhone).
+12. Which of the three I's of VR does it cover? Immersion (first-person and AR), Interaction (doors, switches, furniture, fit test), Imagination (designing and checking a home before it is built).
+13. Which parts map to the lab experiments? Furniture from cube, cylinder and sphere primitives with PBR materials (1), the matrix panel and gizmo (2), walk collisions and the red/green fit test (3).
+14. Why not Unity? One codebase that runs on the laptop and the phone through a link, with no app install and instant iteration. Unity would need separate builds and ARCore setup.
+15. Limitations? The plan has to be traced (no automatic recognition yet), single floor, low-poly furniture style, and AR on blob URLs needs WebXR on Android.
+16. Where do the models come from? Kenney Furniture Kit, CC0 (public domain). A Node pipeline downloads it, scales every model to real metres, moves the origin to the bottom centre, flattens moving parts so they rotate about their hinges, and converts materials to PBR. Tests check every model's size, parts and materials.
+17. How does a door fit any opening? The door model is scaled per opening: width to the opening, height to 2.1 m, frame depth to the wall thickness, leaf to 40 mm, and the swing direction is chosen so it opens into the named room.

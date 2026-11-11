@@ -1,0 +1,1137 @@
+{
+  "version": 1,
+  "source": {
+    "name": "Kenney Furniture Kit 2.0",
+    "page": "https://kenney.nl/assets/furniture-kit",
+    "license": "CC0 1.0 (public domain). Credit Kenney (www.kenney.nl) is appreciated, not required.",
+    "folderInZip": "Models/GLTF format"
+  },
+  "items": [
+    {
+      "type": "sofa",
+      "label": "Sofa (3 seat)",
+      "category": "Living",
+      "file": "sofa.glb",
+      "source": "loungeSofa",
+      "size": [
+        2.1,
+        0.82,
+        0.95
+      ],
+      "scale": [
+        2.1429,
+        1.7826,
+        2.3171
+      ],
+      "bytes": 7592,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "armchair",
+      "label": "Armchair",
+      "category": "Living",
+      "file": "armchair.glb",
+      "source": "loungeChair",
+      "size": [
+        0.9,
+        0.85,
+        0.8
+      ],
+      "scale": [
+        1.8367,
+        1.8478,
+        1.9512
+      ],
+      "bytes": 7600,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "coffee_table",
+      "label": "Coffee table",
+      "category": "Living",
+      "file": "coffee_table.glb",
+      "source": "tableCoffee",
+      "size": [
+        1,
+        0.42,
+        0.6
+      ],
+      "scale": [
+        1.5129,
+        1.8261,
+        1.5
+      ],
+      "bytes": 5800,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "tv_unit",
+      "label": "TV unit",
+      "category": "Living",
+      "file": "tv_unit.glb",
+      "source": "cabinetTelevisionDoors",
+      "size": [
+        1.8,
+        0.5,
+        0.45
+      ],
+      "scale": [
+        2.25,
+        1.6129,
+        1.7308
+      ],
+      "bytes": 12436,
+      "parts": [
+        {
+          "name": "doorLeft",
+          "pivot": [
+            -0.81,
+            0.129,
+            0.173
+          ],
+          "size": [
+            0.81,
+            0.306,
+            0.069
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        },
+        {
+          "name": "doorRight",
+          "pivot": [
+            0.81,
+            0.129,
+            0.173
+          ],
+          "size": [
+            0.81,
+            0.306,
+            0.069
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": 100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "tv",
+      "label": "Television",
+      "category": "Living",
+      "file": "tv.glb",
+      "source": "televisionModern",
+      "size": [
+        1.25,
+        0.83,
+        0.234
+      ],
+      "scale": [
+        1.8254,
+        1.8254,
+        1.8254
+      ],
+      "bytes": 4844,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": true,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "rug",
+      "label": "Rug",
+      "category": "Living",
+      "file": "rug.glb",
+      "source": "rugRectangle",
+      "size": [
+        2,
+        0.01,
+        1.4
+      ],
+      "scale": [
+        1.2739,
+        1,
+        1.5217
+      ],
+      "bytes": 2832,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": true,
+      "native": false
+    },
+    {
+      "type": "dining_table",
+      "label": "Dining table",
+      "category": "Dining",
+      "file": "dining_table.glb",
+      "source": "table",
+      "size": [
+        1.5,
+        0.75,
+        0.9
+      ],
+      "scale": [
+        1.7826,
+        2.2954,
+        2.0117
+      ],
+      "bytes": 5748,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "dining_chair",
+      "label": "Dining chair",
+      "category": "Dining",
+      "file": "dining_chair.glb",
+      "source": "chairCushion",
+      "size": [
+        0.45,
+        0.9,
+        0.45
+      ],
+      "scale": [
+        2.25,
+        1.9565,
+        2.25
+      ],
+      "bytes": 9516,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "bed_double",
+      "label": "Double bed",
+      "category": "Bedroom",
+      "file": "bed_double.glb",
+      "source": "bedDouble",
+      "size": [
+        1.6,
+        0.75,
+        2.05
+      ],
+      "scale": [
+        1.6736,
+        2,
+        1.8222
+      ],
+      "bytes": 14544,
+      "parts": [
+        {
+          "name": "cover",
+          "pivot": [
+            -0.783,
+            0.43,
+            -0.419
+          ],
+          "size": [
+            1.6,
+            0.22,
+            1.479
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        },
+        {
+          "name": "pillowLeft",
+          "pivot": [
+            -0.611,
+            0.434,
+            -0.854
+          ],
+          "size": [
+            0.569,
+            0.116,
+            0.362
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        },
+        {
+          "name": "pillowRight",
+          "pivot": [
+            0.042,
+            0.434,
+            -0.854
+          ],
+          "size": [
+            0.569,
+            0.116,
+            0.362
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "bed_single",
+      "label": "Single bed",
+      "category": "Bedroom",
+      "file": "bed_single.glb",
+      "source": "bedSingle",
+      "size": [
+        0.95,
+        0.75,
+        2
+      ],
+      "scale": [
+        1.6637,
+        2,
+        1.7778
+      ],
+      "bytes": 14396,
+      "parts": [
+        {
+          "name": "cover",
+          "pivot": [
+            -1.099,
+            0.43,
+            -0.409
+          ],
+          "size": [
+            0.95,
+            0.22,
+            1.443
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        },
+        {
+          "name": "pillow",
+          "pivot": [
+            -0.279,
+            0.434,
+            -0.833
+          ],
+          "size": [
+            0.566,
+            0.116,
+            0.353
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "wardrobe",
+      "label": "Wardrobe",
+      "category": "Bedroom",
+      "file": "wardrobe.glb",
+      "source": "bookcaseClosedDoors",
+      "size": [
+        1.2,
+        2.1,
+        0.6
+      ],
+      "scale": [
+        3,
+        2.4706,
+        2.4
+      ],
+      "bytes": 16456,
+      "parts": [
+        {
+          "name": "doorLeft",
+          "pivot": [
+            -0.48,
+            0.284,
+            0.252
+          ],
+          "size": [
+            0.48,
+            1.742,
+            0.096
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        },
+        {
+          "name": "doorRight",
+          "pivot": [
+            0.48,
+            0.284,
+            0.252
+          ],
+          "size": [
+            0.48,
+            1.742,
+            0.096
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": 100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "side_table",
+      "label": "Bedside table",
+      "category": "Bedroom",
+      "file": "side_table.glb",
+      "source": "sideTableDrawers",
+      "size": [
+        0.5,
+        0.55,
+        0.4
+      ],
+      "scale": [
+        0.9355,
+        1.4308,
+        1.7994
+      ],
+      "bytes": 11308,
+      "parts": [
+        {
+          "name": "drawerLeft",
+          "pivot": [
+            -0.203,
+            0.392,
+            -0.117
+          ],
+          "size": [
+            0.184,
+            0.072,
+            0.317
+          ],
+          "motion": {
+            "kind": "slide",
+            "axis": "z",
+            "distance": 0.222
+          }
+        },
+        {
+          "name": "drawerRight",
+          "pivot": [
+            0.019,
+            0.392,
+            -0.117
+          ],
+          "size": [
+            0.184,
+            0.072,
+            0.317
+          ],
+          "motion": {
+            "kind": "slide",
+            "axis": "z",
+            "distance": 0.222
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "desk",
+      "label": "Study desk",
+      "category": "Bedroom",
+      "file": "desk.glb",
+      "source": "desk",
+      "size": [
+        1.2,
+        0.75,
+        0.6
+      ],
+      "scale": [
+        1.6338,
+        1.9511,
+        1.5294
+      ],
+      "bytes": 10924,
+      "parts": [
+        {
+          "name": "drawer",
+          "pivot": [
+            -0.518,
+            0.535,
+            0.03
+          ],
+          "size": [
+            0.322,
+            0.098,
+            0.27
+          ],
+          "motion": {
+            "kind": "slide",
+            "axis": "z",
+            "distance": 0.189
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "desk_chair",
+      "label": "Desk chair",
+      "category": "Bedroom",
+      "file": "desk_chair.glb",
+      "source": "chairDesk",
+      "size": [
+        0.6,
+        1.05,
+        0.6
+      ],
+      "scale": [
+        1.7913,
+        1.7281,
+        1.909
+      ],
+      "bytes": 27792,
+      "parts": [
+        {
+          "name": "chair",
+          "pivot": [
+            0,
+            0.328,
+            -0.005
+          ],
+          "size": [
+            0.6,
+            0.722,
+            0.6
+          ],
+          "motion": {
+            "kind": "swivel",
+            "axis": "y",
+            "angleDeg": 40
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "fridge",
+      "label": "Fridge (double door)",
+      "category": "Kitchen",
+      "file": "fridge.glb",
+      "source": "kitchenFridgeLarge",
+      "size": [
+        0.8,
+        1.8,
+        0.7
+      ],
+      "scale": [
+        1.5385,
+        1.9565,
+        1.7261
+      ],
+      "bytes": 22240,
+      "parts": [
+        {
+          "name": "doorLeft",
+          "pivot": [
+            -0.359,
+            0.959,
+            0.275
+          ],
+          "size": [
+            0.297,
+            1.578,
+            0.144
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        },
+        {
+          "name": "doorRight",
+          "pivot": [
+            0.359,
+            0.959,
+            0.275
+          ],
+          "size": [
+            0.42,
+            1.578,
+            0.075
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": 100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "kitchen_cabinet",
+      "label": "Kitchen cabinet",
+      "category": "Kitchen",
+      "file": "kitchen_cabinet.glb",
+      "source": "kitchenCabinet",
+      "size": [
+        0.6,
+        0.85,
+        0.6
+      ],
+      "scale": [
+        1.3953,
+        1.8889,
+        1.3333
+      ],
+      "bytes": 8624,
+      "parts": [
+        {
+          "name": "door",
+          "pivot": [
+            -0.263,
+            0.161,
+            0.26
+          ],
+          "size": [
+            0.525,
+            0.525,
+            0.053
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "kitchen_sink",
+      "label": "Kitchen sink",
+      "category": "Kitchen",
+      "file": "kitchen_sink.glb",
+      "source": "kitchenSink",
+      "size": [
+        0.6,
+        0.926,
+        0.6
+      ],
+      "scale": [
+        1.3953,
+        1.8889,
+        1.3333
+      ],
+      "bytes": 18888,
+      "parts": [
+        {
+          "name": "door",
+          "pivot": [
+            -0.263,
+            0.161,
+            0.26
+          ],
+          "size": [
+            0.525,
+            0.525,
+            0.053
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "stove",
+      "label": "Stove with oven",
+      "category": "Kitchen",
+      "file": "stove.glb",
+      "source": "kitchenStove",
+      "size": [
+        0.6,
+        0.85,
+        0.6
+      ],
+      "scale": [
+        1.3953,
+        1.8889,
+        1.3333
+      ],
+      "bytes": 39748,
+      "parts": [
+        {
+          "name": "door",
+          "pivot": [
+            -0.263,
+            0.161,
+            0.26
+          ],
+          "size": [
+            0.525,
+            0.525,
+            0.053
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "x",
+            "angleDeg": 85
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "washer",
+      "label": "Washing machine",
+      "category": "Kitchen",
+      "file": "washer.glb",
+      "source": "washer",
+      "size": [
+        0.6,
+        0.85,
+        0.6
+      ],
+      "scale": [
+        1.5385,
+        1.8085,
+        1.5385
+      ],
+      "bytes": 35612,
+      "parts": [
+        {
+          "name": "washerDoor",
+          "pivot": [
+            -0.2,
+            0.408,
+            0.254
+          ],
+          "size": [
+            0.4,
+            0.47,
+            0.092
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "toilet",
+      "label": "Toilet",
+      "category": "Bathroom",
+      "file": "toilet.glb",
+      "source": "toilet",
+      "size": [
+        0.4,
+        0.78,
+        0.65
+      ],
+      "scale": [
+        1.2798,
+        1.7296,
+        1.3622
+      ],
+      "bytes": 13436,
+      "parts": [
+        {
+          "name": "cover",
+          "pivot": [
+            0,
+            0.394,
+            -0.16
+          ],
+          "size": [
+            0.337,
+            0.035,
+            0.454
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "x",
+            "angleDeg": -95
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "bathroom_sink",
+      "label": "Wash basin",
+      "category": "Bathroom",
+      "file": "bathroom_sink.glb",
+      "source": "bathroomSink",
+      "size": [
+        0.5,
+        0.85,
+        0.45
+      ],
+      "scale": [
+        1.4706,
+        1.5179,
+        1.5517
+      ],
+      "bytes": 16624,
+      "parts": [],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "floor_lamp",
+      "label": "Floor lamp",
+      "category": "Lighting",
+      "file": "floor_lamp.glb",
+      "source": "lampRoundFloor",
+      "size": [
+        0.283,
+        1.6,
+        0.327
+      ],
+      "scale": [
+        1.8605,
+        1.8605,
+        1.8605
+      ],
+      "bytes": 5052,
+      "parts": [],
+      "mount": "floor",
+      "light": {
+        "y": 0.92,
+        "intensity": 8,
+        "color": "#ffd6a0"
+      },
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "table_lamp",
+      "label": "Table lamp",
+      "category": "Lighting",
+      "file": "table_lamp.glb",
+      "source": "lampRoundTable",
+      "size": [
+        0.242,
+        0.5,
+        0.279
+      ],
+      "scale": [
+        1.5911,
+        1.5911,
+        1.5911
+      ],
+      "bytes": 5040,
+      "parts": [],
+      "mount": "floor",
+      "light": {
+        "y": 0.85,
+        "intensity": 4,
+        "color": "#ffd6a0"
+      },
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "ceiling_light",
+      "label": "Ceiling light",
+      "category": "Lighting",
+      "file": "ceiling_light.glb",
+      "source": "lampSquareCeiling",
+      "size": [
+        0.209,
+        0.4,
+        0.209
+      ],
+      "scale": [
+        1.7391,
+        1.7391,
+        1.7391
+      ],
+      "bytes": 4388,
+      "parts": [],
+      "mount": "ceiling",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "ceiling_fan",
+      "label": "Ceiling fan",
+      "category": "Lighting",
+      "file": "ceiling_fan.glb",
+      "source": "ceilingFan",
+      "size": [
+        1.2,
+        0.353,
+        1.386
+      ],
+      "scale": [
+        2.6389,
+        2.6389,
+        2.6389
+      ],
+      "bytes": 11736,
+      "parts": [],
+      "mount": "ceiling",
+      "light": null,
+      "spin": true,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "plant",
+      "label": "Potted plant",
+      "category": "Decor",
+      "file": "plant.glb",
+      "source": "pottedPlant",
+      "size": [
+        0.357,
+        1.1,
+        0.406
+      ],
+      "scale": [
+        1.6819,
+        1.6819,
+        1.6819
+      ],
+      "bytes": 5704,
+      "parts": [
+        {
+          "name": "plant",
+          "pivot": [
+            -0.178,
+            0.199,
+            0.203
+          ],
+          "size": [
+            0.357,
+            0.901,
+            0.406
+          ],
+          "motion": {
+            "kind": "static"
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": false
+    },
+    {
+      "type": "door_interior",
+      "label": "Interior door",
+      "category": "Structure",
+      "file": "door_interior.glb",
+      "source": "doorway",
+      "size": [
+        0.486,
+        1.01,
+        0.113
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "bytes": 10572,
+      "parts": [
+        {
+          "name": "door",
+          "pivot": [
+            -0.215,
+            0,
+            0
+          ],
+          "size": [
+            0.429,
+            0.981,
+            0.113
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": true
+    },
+    {
+      "type": "door_main",
+      "label": "Main door",
+      "category": "Structure",
+      "file": "door_main.glb",
+      "source": "doorwayFront",
+      "size": [
+        0.486,
+        1.01,
+        0.113
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "bytes": 9868,
+      "parts": [
+        {
+          "name": "door",
+          "pivot": [
+            -0.215,
+            0,
+            0
+          ],
+          "size": [
+            0.429,
+            0.981,
+            0.113
+          ],
+          "motion": {
+            "kind": "hinge",
+            "axis": "y",
+            "angleDeg": -100
+          }
+        }
+      ],
+      "mount": "floor",
+      "light": null,
+      "spin": false,
+      "screen": false,
+      "noCollide": false,
+      "native": true
+    }
+  ]
+}

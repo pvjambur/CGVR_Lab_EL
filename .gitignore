@@ -1,0 +1,7 @@
+node_modules
+dist
+assets-src
+smoke-results
+.tmp
+.vercel
+.DS_Store

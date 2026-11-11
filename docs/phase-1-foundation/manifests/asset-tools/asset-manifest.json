@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "source": {
+    "name": "Kenney Furniture Kit 2.0",
+    "page": "https://kenney.nl/assets/furniture-kit",
+    "license": "CC0 1.0 (public domain). Credit Kenney (www.kenney.nl) is appreciated, not required.",
+    "folderInZip": "Models/GLTF format"
+  },
+  "defaults": {
+    "roughness": 0.75,
+    "metalRoughness": 0.35,
+    "metalMetalness": 0.6,
+    "glassOpacity": 0.35
+  },
+  "items": [
+    {
+      "type": "sofa",
+      "label": "Sofa (3 seat)",
+      "category": "Living",
+      "file": "loungeSofa",
+      "fit": [
+        2.1,
+        0.82,
+        0.95
+      ],
+      "colors": {
+        "carpet": "#5f6f7e"
+      }
+    },
+    {
+      "type": "armchair",
+      "label": "Armchair",
+      "category": "Living",
+      "file": "loungeChair",
+      "fit": [
+        0.9,
+        0.85,
+        0.8
+      ],
+      "colors": {
+        "carpet": "#5f6f7e"
+      }
+    },
+    {
+      "type": "coffee_table",
+      "label": "Coffee table",
+      "category": "Living",
+      "file": "tableCoffee",
+      "fit": [
+        1.0,
+        0.42,
+        0.6
+      ]
+    },
+    {
+      "type": "tv_unit",
+      "label": "TV unit",
+      "category": "Living",
+      "file": "cabinetTelevisionDoors",
+      "fit": [
+        1.8,
+        0.5,
+        0.45
+      ]
+    },
+    {
+      "type": "tv",
+      "label": "Television",
+      "category": "Living",
+      "file": "televisionModern",
+      "uniformWidth": 1.25,
+      "screen": true
+    },
+    {
+      "type": "rug",
+      "label": "Rug",
+      "category": "Living",
+      "file": "rugRectangle",
+      "fit": [
+        2.0,
+        0.01,
+        1.4
+      ],
+      "colors": {
+        "carpet": "#b9a58c"
+      },
+      "noCollide": true
+    },
+    {
+      "type": "dining_table",
+      "label": "Dining table",
+      "category": "Dining",
+      "file": "table",
+      "fit": [
+        1.5,
+        0.75,
+        0.9
+      ]
+    },
+    {
+      "type": "dining_chair",
+      "label": "Dining chair",
+      "category": "Dining",
+      "file": "chairCushion",
+      "fit": [
+        0.45,
+        0.9,
+        0.45
+      ],
+      "colors": {
+        "carpet": "#5f6f7e"
+      }
+    },
+    {
+      "type": "bed_double",
+      "label": "Double bed",
+      "category": "Bedroom",
+      "file": "bedDouble",
+      "fit": [
+        1.6,
+        0.75,
+        2.05
+      ],
+      "colors": {
+        "carpet": "#8d9fb3"
+      },
+      "motions": {
+        "cover": {
+          "kind": "static"
+        },
+        "pillowLeft": {
+          "kind": "static"
+        },
+        "pillowRight": {
+          "kind": "static"
+        }
+      }
+    },
+    {
+      "type": "bed_single",
+      "label": "Single bed",
+      "category": "Bedroom",
+      "file": "bedSingle",
+      "fit": [
+        0.95,
+        0.75,
+        2.0
+      ],
+      "colors": {
+        "carpet": "#8d9fb3"
+      },
+      "motions": {
+        "cover": {
+          "kind": "static"
+        },
+        "pillow": {
+          "kind": "static"
+        }
+      }
+    },
+    {
+      "type": "wardrobe",
+      "label": "Wardrobe",
+      "category": "Bedroom",
+      "file": "bookcaseClosedDoors",
+      "fit": [
+        1.2,
+        2.1,
+        0.6
+      ]
+    },
+    {
+      "type": "side_table",
+      "label": "Bedside table",
+      "category": "Bedroom",
+      "file": "sideTableDrawers",
+      "fit": [
+        0.5,
+        0.55,
+        0.4
+      ]
+    },
+    {
+      "type": "desk",
+      "label": "Study desk",
+      "category": "Bedroom",
+      "file": "desk",
+      "fit": [
+        1.2,
+        0.75,
+        0.6
+      ]
+    },
+    {
+      "type": "desk_chair",
+      "label": "Desk chair",
+      "category": "Bedroom",
+      "file": "chairDesk",
+      "fit": [
+        0.6,
+        1.05,
+        0.6
+      ],
+      "colors": {
+        "carpet": "#5f6f7e"
+      },
+      "motions": {
+        "chair": {
+          "kind": "swivel",
+          "axis": "y",
+          "angleDeg": 40
+        }
+      }
+    },
+    {
+      "type": "fridge",
+      "label": "Fridge (double door)",
+      "category": "Kitchen",
+      "file": "kitchenFridgeLarge",
+      "fit": [
+        0.8,
+        1.8,
+        0.7
+      ]
+    },
+    {
+      "type": "kitchen_cabinet",
+      "label": "Kitchen cabinet",
+      "category": "Kitchen",
+      "file": "kitchenCabinet",
+      "scaleAs": "kitchen"
+    },
+    {
+      "type": "kitchen_sink",
+      "label": "Kitchen sink",
+      "category": "Kitchen",
+      "file": "kitchenSink",
+      "scaleAs": "kitchen"
+    },
+    {
+      "type": "stove",
+      "label": "Stove with oven",
+      "category": "Kitchen",
+      "file": "kitchenStove",
+      "scaleAs": "kitchen",
+      "motions": {
+        "door": {
+          "kind": "hinge",
+          "axis": "x",
+          "angleDeg": 85
+        }
+      }
+    },
+    {
+      "type": "washer",
+      "label": "Washing machine",
+      "category": "Kitchen",
+      "file": "washer",
+      "fit": [
+        0.6,
+        0.85,
+        0.6
+      ]
+    },
+    {
+      "type": "toilet",
+      "label": "Toilet",
+      "category": "Bathroom",
+      "file": "toilet",
+      "fit": [
+        0.4,
+        0.78,
+        0.65
+      ]
+    },
+    {
+      "type": "bathroom_sink",
+      "label": "Wash basin",
+      "category": "Bathroom",
+      "file": "bathroomSink",
+      "fit": [
+        0.5,
+        0.85,
+        0.45
+      ]
+    },
+    {
+      "type": "floor_lamp",
+      "label": "Floor lamp",
+      "category": "Lighting",
+      "file": "lampRoundFloor",
+      "uniformHeight": 1.6,
+      "light": {
+        "y": 0.92,
+        "intensity": 8,
+        "color": "#ffd6a0"
+      }
+    },
+    {
+      "type": "table_lamp",
+      "label": "Table lamp",
+      "category": "Lighting",
+      "file": "lampRoundTable",
+      "uniformHeight": 0.5,
+      "light": {
+        "y": 0.85,
+        "intensity": 4,
+        "color": "#ffd6a0"
+      }
+    },
+    {
+      "type": "ceiling_light",
+      "label": "Ceiling light",
+      "category": "Lighting",
+      "file": "lampSquareCeiling",
+      "uniformHeight": 0.4,
+      "mount": "ceiling"
+    },
+    {
+      "type": "ceiling_fan",
+      "label": "Ceiling fan",
+      "category": "Lighting",
+      "file": "ceilingFan",
+      "uniformWidth": 1.2,
+      "mount": "ceiling",
+      "spin": true
+    },
+    {
+      "type": "plant",
+      "label": "Potted plant",
+      "category": "Decor",
+      "file": "pottedPlant",
+      "uniformHeight": 1.1,
+      "motions": {
+        "plant": {
+          "kind": "static"
+        }
+      }
+    },
+    {
+      "type": "door_interior",
+      "label": "Interior door",
+      "category": "Structure",
+      "file": "doorway",
+      "native": true
+    },
+    {
+      "type": "door_main",
+      "label": "Main door",
+      "category": "Structure",
+      "file": "doorwayFront",
+      "native": true
+    }
+  ],
+  "scaleGroups": {
+    "kitchen": {
+      "reference": "kitchenCabinet",
+      "fit": [
+        0.6,
+        0.85,
+        0.6
+      ]
+    }
+  }
+}
