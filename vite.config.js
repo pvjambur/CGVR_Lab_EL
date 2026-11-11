@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => ({
   plugins: mode === 'https' ? [tailwindcss(), basicSsl()] : [tailwindcss()],
+  // Suppress Lit (model-viewer) dev-mode console warnings in all build modes.
+  define: { 'process.env.NODE_ENV': '"production"' },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,

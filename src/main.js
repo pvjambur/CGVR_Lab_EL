@@ -14,6 +14,10 @@ import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
 import { createEnvironment, setSunTime } from './three/lights.js';
 import { buildHouse, disposeHouse } from './three/house-builder.js';
 import { setDoorOpen } from './core/door-model.js';
+import { initPersistence, loadSaved, downloadJson, openJsonFile } from './share/persist.js';
+import { shareUrl } from './share/codec.js';
+import { mountSaveMenu } from './ui/save-menu.js';
+import { exportLayoutGLB } from './ar/export.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls, select as designSelect } from './modes/design-mode.js';
@@ -49,16 +53,16 @@ const catalog = await loadCatalog('/models/');
 // ── 6. Load initial layout ───────────────────────────────────────────────────
 async function fetchLayoutSource(which) {
   if (which === 'empty') return createEmptyLayout();
-  if (which === 'saved') {
-    const saved = localStorage.getItem('planwalk:layout');
-    if (saved) try { return JSON.parse(saved); } catch {}
-    return fetchLayoutSource('sample');
-  }
-  return (await fetch('/samples/2bhk.json')).json();
+  if (which === 'sample') return (await fetch('/samples/2bhk.json')).json();
+  return null; // 'saved' handled below
 }
 
-const layoutSource = params.layout || (localStorage.getItem('planwalk:layout') ? 'saved' : 'sample');
-const rawLayout = await fetchLayoutSource(layoutSource);
+let rawLayout;
+if (params.layout) {
+  rawLayout = await fetchLayoutSource(params.layout);
+} else {
+  rawLayout = loadSaved() ?? await fetchLayoutSource('sample');
+}
 
 {
   const v = validateLayout(rawLayout, catalog);
@@ -196,6 +200,38 @@ installDebugApi({
     if (partial === undefined) return getAppearance();
     return setAppearance(partial);
   },
+});
+
+// ── 9b. Persistence + Save menu ───────────────────────────────────────────────
+window.__app.shareUrl = () => shareUrl(getLayout(), catalog.items, location.origin);
+initPersistence(getLayout);
+async function downloadGlb(scale) {
+  showToast('Exporting GLB...');
+  try {
+    const blob = await exportLayoutGLB(getLayout(), { scale, house, furniture });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = (getLayout().name || 'layout') + (scale < 1 ? '-tabletop' : '-lifesize') + '.glb';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    showToast('GLB export failed: ' + e.message);
+  }
+}
+
+mountSaveMenu({
+  getLayout,
+  onLoad: async (layout) => {
+    const v = validateLayout(layout, catalog);
+    if (v.errors.length) { showToast('Invalid layout: ' + v.errors[0]); return; }
+    setLayout(layout, { record: true, reason: 'load' });
+  },
+  onReset: async () => {
+    const layout = await (await fetch('/samples/2bhk.json')).json();
+    setLayout(layout, { record: true, reason: 'load' });
+  },
+  onGlbTabletop: () => downloadGlb(0.02),
+  onGlbLifeSize: () => downloadGlb(1),
 });
 
 // ── 10. layout:changed ─────────────────────────────────────────────────────────

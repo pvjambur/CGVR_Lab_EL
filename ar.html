@@ -2,27 +2,80 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0" />
   <link rel="icon" href="data:," />
   <script>
     (function () {
       try {
         var s = JSON.parse(localStorage.getItem('planwalk:appearance:v1') || '{}');
         var html = document.documentElement;
-        var theme = s.theme || 'system';
-        var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var isDark = s.theme === 'dark' || (s.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (isDark) html.classList.add('dark');
         html.dataset.theme = isDark ? 'dark' : 'light';
         html.dataset.accent = s.accent || 'terracotta';
-        html.dataset.density = s.density || 'comfortable';
-        if (s.reduceMotion) html.dataset.reduceMotion = 'reduce';
       } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="/src/styles.css" />
+  <script>
+    // Suppress Lit dev-mode and reactive-update warnings (model-viewer ships the dev build).
+    globalThis.litIssuedWarnings = new Set(['dev-mode', 'change-in-update']);
+  </script>
+  <script type="module" src="/src/ar/ar-main.js"></script>
   <title>PlanWalk AR</title>
+  <style>
+    body { margin: 0; background: var(--paper, #f6f3ee); color: var(--ink, #23262b); font-family: var(--font, system-ui, sans-serif); font-size: 13px; }
+    #ar-header { background: var(--night, #12151b); color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    #ar-header .wordmark { font-size: 15px; font-weight: 600; letter-spacing: 0.03em; flex-shrink: 0; }
+    #ar-header #layout-name { font-size: 13px; color: rgba(255,255,255,0.65); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    model-viewer { width: 100%; height: 65vh; display: block; background: #e8ecf0; --poster-color: #e8ecf0; }
+    #ar-controls { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    #scale-toggle { display: flex; border: 1px solid var(--line, #d6d0c6); border-radius: var(--radius, 6px); overflow: hidden; }
+    #scale-toggle button { flex: 1; padding: 7px 12px; background: none; border: none; border-right: 1px solid var(--line, #d6d0c6); cursor: pointer; font: inherit; font-size: 13px; color: var(--ink-2, #5d6168); }
+    #scale-toggle button:last-child { border-right: none; }
+    #scale-toggle button.active { background: var(--accent, #c25a34); color: var(--accent-ink, #fff); }
+    #ar-status-line { font-size: 12px; color: var(--ink-2, #5d6168); min-height: 16px; margin: 0; }
+    #ar-help-text { font-size: 12px; color: var(--ink-2, #5d6168); line-height: 1.6; margin: 0; }
+    #ar-error { margin: 24px 16px; padding: 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--radius, 6px); color: #b91c1c; }
+    #ar-error p { margin: 0 0 8px; }
+    #ar-error a { color: var(--accent, #c25a34); }
+    button[slot="ar-button"] {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: var(--accent, #c25a34); color: #fff; border: none;
+      padding: 10px 28px; border-radius: var(--radius, 6px);
+      font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap;
+    }
+  </style>
 </head>
 <body>
-  <p>AR page</p>
+  <div id="ar-header">
+    <span class="wordmark">PlanWalk</span>
+    <span id="layout-name"></span>
+  </div>
+
+  <div id="ar-error" data-error hidden>
+    <p id="error-msg">Invalid layout link.</p>
+    <a href="?demo=1">Open the demo model instead</a>
+  </div>
+
+  <div id="ar-content">
+    <model-viewer id="mv"
+      ar ar-modes="webxr scene-viewer quick-look"
+      ar-placement="floor" ar-scale="auto"
+      camera-controls touch-action="pan-y"
+      environment-image="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.8"
+      interaction-prompt="auto" alt="PlanWalk house model">
+      <button slot="ar-button" id="arBtn">View in your space</button>
+    </model-viewer>
+
+    <div id="ar-controls">
+      <div id="scale-toggle">
+        <button id="btn-tabletop" class="active">Tabletop 1:50</button>
+        <button id="btn-lifesize">Life size</button>
+      </div>
+      <p id="ar-status-line">Loading model...</p>
+      <p id="ar-help-text">Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate.</p>
+    </div>
+  </div>
 </body>
 </html>

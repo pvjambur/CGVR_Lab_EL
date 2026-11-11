@@ -9,6 +9,7 @@ import { nextId } from '../core/schema.js';
 import { wallFrame, obbFromObject, settlePiece } from '../core/geometry.js';
 import { clearGap } from '../core/door-model.js';
 import { buildObstacleObbs, fitTest } from '../three/colliders.js';
+import { exportLayoutGLB } from '../ar/export.js';
 
 function waitReady() {
   return new Promise(resolve => {
@@ -138,6 +139,9 @@ export function installDebugApi(ctx) {
       if (!item) return { ok: false, reason: 'Unknown id ' + id };
       item.object.rotation.order = 'YXZ';
       if (opts.pos) item.object.position.set(opts.pos[0], opts.pos[2] ?? 0, opts.pos[1]);
+      if (opts.x !== undefined) item.object.position.x = opts.x;
+      if (opts.y !== undefined) item.object.position.z = opts.y;
+      if (opts.elev !== undefined) item.object.position.y = opts.elev;
       if (opts.rot) item.object.rotation.set(...opts.rot.map(THREE.MathUtils.degToRad));
       if (opts.scale) { const s = Array.isArray(opts.scale) ? opts.scale : [opts.scale, opts.scale, opts.scale]; item.object.scale.set(...s); }
       item.object.updateMatrix();
@@ -237,6 +241,13 @@ export function installDebugApi(ctx) {
         e.rot = [THREE.MathUtils.radToDeg(o.rotation.x), THREE.MathUtils.radToDeg(o.rotation.y), THREE.MathUtils.radToDeg(o.rotation.z)];
       }, '');
       return { ok: true, doorId: opening.id, center: gap.center };
+    },
+
+    // ── Phase 3 ───────────────────────────────────────────────────────────────
+    exportGLB: async (scale = 0.02) => {
+      const { house, furniture, layout } = ctx.getScene();
+      const blob = await exportLayoutGLB(layout, { scale, house, furniture });
+      return blob.size;
     },
   };
 }
