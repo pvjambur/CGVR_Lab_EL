@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { update as storeUpdate } from '../core/store.js';
 import { PRIMITIVE_MATERIALS } from '../core/schema.js';
+import { settlePiece } from '../core/geometry.js';
 import { animatePart, doToggle } from '../modes/interactions.js';
 import { mountMatrixPanel } from './matrix-panel.js';
 
@@ -49,7 +50,7 @@ function btn(text, variant, onClick) {
   return b;
 }
 
-export function mountFurniturePanel(container, { item, furniture, layout, onCommit, onDelete, onDuplicate }) {
+export function mountFurniturePanel(container, { item, furniture, layout, onCommit, onDelete, onDuplicate, onCentreInDoorway }) {
   container.innerHTML = '';
   const o = item.object;
   const c = item.catalog || {};
@@ -132,8 +133,23 @@ export function mountFurniturePanel(container, { item, furniture, layout, onComm
     container.appendChild(card('Material', [swatches]));
   }
 
+  // Fit result (shown only when fit test is active)
+  const fitResultEl = el('div', 'hidden text-[11px] px-2 py-1 rounded');
+  container.appendChild(fitResultEl);
+
   // Actions
   container.appendChild(card('Actions', [
+    btn('Centre in doorway', 'outline', () => onCentreInDoorway?.()),
+    btn('Stand upright', 'outline', () => {
+      o.rotation.order = 'YXZ'; o.rotation.x = Math.PI / 2;
+      if (c.size) settlePiece(o, c.size);
+      o.updateMatrix(); update(o); onCommit?.();
+    }),
+    btn('Lay flat', 'outline', () => {
+      o.rotation.order = 'YXZ'; o.rotation.x = 0;
+      if (c.size) settlePiece(o, c.size);
+      o.updateMatrix(); update(o); onCommit?.();
+    }),
     btn('Duplicate', 'outline', () => onDuplicate?.()),
     btn('Delete', 'destructive', () => onDelete?.()),
   ]));
@@ -148,6 +164,11 @@ export function mountFurniturePanel(container, { item, furniture, layout, onComm
       fRZ.querySelector('input').value = THREE.MathUtils.radToDeg(object.rotation.z).toFixed(1);
       fS.querySelector('input').value  = object.scale.x.toFixed(3);
       matrixPanel.update(object);
+    },
+    setFitResult(msg, ok) {
+      if (!msg) { fitResultEl.className = 'hidden'; return; }
+      fitResultEl.className = 'text-[11px] px-2 py-1 rounded ' + (ok ? 'text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-950' : 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950');
+      fitResultEl.textContent = msg;
     },
   };
 }

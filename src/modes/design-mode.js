@@ -4,7 +4,8 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { on, emit } from '../core/bus.js';
 import { update as storeUpdate, undo, redo } from '../core/store.js';
 import { nextId } from '../core/schema.js';
-import { settlePiece, obbFromObject } from '../core/geometry.js';
+import { settlePiece, obbFromObject, wallFrame } from '../core/geometry.js';
+import { clearGap } from '../core/door-model.js';
 import { buildObstacleObbs, fitTest } from '../three/colliders.js';
 import { applyView, listViews } from '../three/views.js';
 import { setInspector, setRail, setViewSwitcher, showDaylightPanel, showAbout, showResultCallout } from '../ui/shell.js';
@@ -30,7 +31,41 @@ let _outline = null, _railOff = null, _viewOff = null, _lastView = 'iso';
 let _selectedId = null, _panel = null;
 let _altHeld = false, _dragOrigY = 0, _fitOn = false, _fitTimer = 0;
 let _addLightMode = false;
+const _fitBlockerLines = [];
 const _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+// LineSegments box wireframe from an OBB — for highlighting blocking obstacles.
+function obbLineHelper(obb, color) {
+  const { halfSize, center, rotation: m3 } = obb;
+  const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(halfSize.x * 2, halfSize.y * 2, halfSize.z * 2));
+  const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.matrixAutoUpdate = false;
+  const e = m3.elements; // column-major Matrix3 → row-major Matrix4
+  lines.matrix.set(e[0], e[3], e[6], center.x, e[1], e[4], e[7], center.y, e[2], e[5], e[8], center.z, 0, 0, 0, 1);
+  return lines;
+}
+
+function clearFitOutlines() {
+  while (_fitBlockerLines.length) {
+    const l = _fitBlockerLines.pop();
+    _ctx?.scene?.remove(l);
+    l.geometry.dispose();
+    l.material.dispose();
+  }
+}
+
+function drawFitOutlines(blockerIds, obstacles) {
+  clearFitOutlines();
+  if (!_ctx?.scene) return;
+  for (const bid of blockerIds) {
+    for (const obs of obstacles.filter(o => o.id === bid)) {
+      const lines = obbLineHelper(obs.obb, 0xb3261e);
+      _ctx.scene.add(lines);
+      _fitBlockerLines.push(lines);
+    }
+  }
+}
 
 function viewSwitcherItems(layout, activeId) {
   const rooms = listViews(layout).filter(v => !['iso', 'top', 'front'].includes(v));
@@ -100,6 +135,7 @@ export function enter(ctx) {
 
 export function exit() {
   if (_selectedId) deselect();
+  clearFitOutlines();
   _railOff?.(); _viewOff?.();
   _tfCtrl?.dispose?.(); _orbit?.dispose();
   _ctx?.canvas.removeEventListener('click', _onCanvasClick);
@@ -131,6 +167,7 @@ function _onKeyDown(e) {
   if (e.code === 'KeyF') toggleFitTest();
   if (e.code === 'Escape') deselect();
   if (e.code === 'KeyU' && _selectedId) toggleUpright();
+  if (e.code === 'KeyC' && _selectedId) centreInDoorway();
   if ((e.code === 'Delete' || e.code === 'Backspace') && _selectedId) deleteSelected();
   if (e.ctrlKey && e.code === 'KeyD') { e.preventDefault(); duplicateSelected(); }
   if (e.ctrlKey && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
@@ -173,6 +210,7 @@ export function select(id) {
     onCommit: () => commitTransform(),
     onDelete: () => deleteSelected(),
     onDuplicate: () => duplicateSelected(),
+    onCentreInDoorway: () => centreInDoorway(),
   });
   return { id, type: item.type, label: item.catalog?.label };
 }
@@ -183,6 +221,7 @@ export function deselect() {
   _selectedId = null; _panel = null;
   if (_ctx) setInspector(emptyState('Nothing selected'));
   showResultCallout(null);
+  clearFitOutlines();
 }
 
 function commitTransform() {
@@ -209,8 +248,13 @@ function toggleSnap() {
 
 function toggleFitTest() {
   _fitOn = !_fitOn;
-  if (!_fitOn) showResultCallout(null);
-  else if (_selectedId) _runFitTest();
+  if (!_fitOn) {
+    showResultCallout(null);
+    clearFitOutlines();
+    _panel?.setFitResult(null, true);
+  } else if (_selectedId) {
+    _runFitTest();
+  }
 }
 
 function _runFitTest() {
@@ -221,10 +265,13 @@ function _runFitTest() {
   const result = fitTest(item.object, item.catalog.size, obs);
   const color = result.ok ? FIT_GREEN : FIT_RED;
   item.object.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.emissive.copy(color); m.emissiveIntensity = result.ok ? 0.35 : 0.6; } });
+  if (result.ok) drawFitOutlines([], obs);
+  else drawFitOutlines(result.blockers, obs);
   const msg = result.ok
     ? (result.clearance >= 0.10 ? 'Fits' : `Fits, ${(result.clearance * 100).toFixed(0)} cm to spare`)
     : 'Blocked by ' + result.blockers.join(', ');
   showResultCallout(msg);
+  _panel?.setFitResult(msg, result.ok);
 }
 
 function toggleUpright() {
@@ -235,6 +282,42 @@ function toggleUpright() {
   if (item.catalog?.size) settlePiece(item.object, item.catalog.size);
   item.object.updateMatrix();
   commitTransform();
+}
+
+export function centreInDoorway(doorId) {
+  if (!_selectedId || !_ctx) return { ok: false };
+  const item = _ctx.furniture.items.get(_selectedId);
+  const size = item?.catalog?.size;
+  if (!item || !size) return { ok: false };
+  const layout = _ctx.layout();
+
+  // Find target opening: explicit id, or nearest door within 2 m of the item's OBB centre.
+  let opening;
+  if (doorId) {
+    opening = layout.openings.find(o => o.id === doorId && o.kind === 'door');
+  } else {
+    const ic = obbFromObject(item.object, size).center;
+    let bestDist = 2.0;
+    for (const o of layout.openings.filter(op => op.kind === 'door')) {
+      const wall = layout.walls.find(w => w.id === o.wall);
+      const f = wallFrame(wall);
+      const dist = Math.hypot(ic.x - (f.ax + f.ux * o.offset), ic.z - (f.az + f.uz * o.offset));
+      if (dist < bestDist) { opening = o; bestDist = dist; }
+    }
+  }
+  if (!opening) { showResultCallout('No door within 2 m'); return { ok: false }; }
+
+  const wall = layout.walls.find(w => w.id === opening.wall);
+  const wallAngle = Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]);
+  const gap = clearGap(wall, opening);
+  item.object.rotation.order = 'YXZ';
+  item.object.rotation.y = -wallAngle + Math.PI / 2;
+  settlePiece(item.object, size, gap.center[0], gap.center[1]);
+  item.object.updateMatrix();
+  if (_outline) _outline.setFromObject(item.object);
+  _panel?.update(item.object);
+  commitTransform();
+  return { ok: true, doorId: opening.id };
 }
 
 function deleteSelected() {

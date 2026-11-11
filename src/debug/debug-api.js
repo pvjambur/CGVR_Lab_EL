@@ -6,6 +6,9 @@ import { castTarget, doInteract, animateDoor, animatePart, animateWindow,
 import { setLightOn, roomLights } from '../three/lights.js';
 import { update as storeUpdate } from '../core/store.js';
 import { nextId } from '../core/schema.js';
+import { wallFrame, obbFromObject, settlePiece } from '../core/geometry.js';
+import { clearGap } from '../core/door-model.js';
+import { buildObstacleObbs, fitTest } from '../three/colliders.js';
 
 function waitReady() {
   return new Promise(resolve => {
@@ -118,7 +121,7 @@ export function installDebugApi(ctx) {
       let newId;
       storeUpdate(l => {
         newId = nextId(l, 'F');
-        const entry = { id: newId, type, x: opts.x ?? 0, y: opts.y ?? 0, elev: opts.elev ?? 0, rot: [0, 0, 0], scale: [1, 1, 1] };
+        const entry = { id: newId, type, x: opts.x ?? 0, y: opts.y ?? 0, elev: opts.elev ?? 0, rot: opts.rot ?? [0, 0, 0], scale: opts.scale ?? [1, 1, 1] };
         if (type.startsWith('prim_')) entry.state = { material: opts.material || 'wood' };
         l.furniture.push(entry);
       }, 'add');
@@ -163,6 +166,73 @@ export function installDebugApi(ctx) {
       item.setMaterial?.(key);
       storeUpdate(l => { const e = l.furniture.find(x => x.id === id); if (e) e.state = { ...e.state, material: key }; }, '');
       return key;
+    },
+
+    fit: (id) => {
+      const { layout, house, furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item || !item.catalog?.size) return null;
+      const obs = buildObstacleObbs(layout, house, furniture, id);
+      return fitTest(item.object, item.catalog.size, obs);
+    },
+
+    upright: (id, bool) => {
+      const { furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item) return { ok: false };
+      const size = item.catalog?.size;
+      item.object.rotation.order = 'YXZ';
+      const wasUpright = Math.abs(item.object.rotation.x - Math.PI / 2) < 0.1;
+      const setUpright = bool === undefined ? !wasUpright : !!bool;
+      item.object.rotation.x = setUpright ? Math.PI / 2 : 0;
+      if (size) settlePiece(item.object, size);
+      item.object.updateMatrix();
+      storeUpdate(l => {
+        const e = l.furniture.find(x => x.id === id);
+        if (!e) return;
+        const o = item.object;
+        e.rot = [THREE.MathUtils.radToDeg(o.rotation.x), THREE.MathUtils.radToDeg(o.rotation.y), THREE.MathUtils.radToDeg(o.rotation.z)];
+        e.elev = o.position.y;
+      }, '');
+      return { ok: true, upright: setUpright };
+    },
+
+    centreInDoorway: (id, doorId) => {
+      const { layout, house, furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item || !item.catalog?.size) return { ok: false };
+      const size = item.catalog.size;
+
+      let opening;
+      if (doorId) {
+        opening = layout.openings.find(o => o.id === doorId && o.kind === 'door');
+      } else {
+        const ic = obbFromObject(item.object, size).center;
+        let bestDist = 2.0;
+        for (const o of layout.openings.filter(op => op.kind === 'door')) {
+          const wall = layout.walls.find(w => w.id === o.wall);
+          const f = wallFrame(wall);
+          const dist = Math.hypot(ic.x - (f.ax + f.ux * o.offset), ic.z - (f.az + f.uz * o.offset));
+          if (dist < bestDist) { opening = o; bestDist = dist; }
+        }
+      }
+      if (!opening) return { ok: false, reason: 'no door found' };
+
+      const wall = layout.walls.find(w => w.id === opening.wall);
+      const wallAngle = Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]);
+      const gap = clearGap(wall, opening);
+      item.object.rotation.order = 'YXZ';
+      item.object.rotation.y = -wallAngle + Math.PI / 2;
+      settlePiece(item.object, size, gap.center[0], gap.center[1]);
+      item.object.updateMatrix();
+      storeUpdate(l => {
+        const e = l.furniture.find(x => x.id === id);
+        if (!e) return;
+        const o = item.object;
+        e.x = o.position.x; e.y = o.position.z; e.elev = o.position.y;
+        e.rot = [THREE.MathUtils.radToDeg(o.rotation.x), THREE.MathUtils.radToDeg(o.rotation.y), THREE.MathUtils.radToDeg(o.rotation.z)];
+      }, '');
+      return { ok: true, doorId: opening.id, center: gap.center };
     },
   };
 }
