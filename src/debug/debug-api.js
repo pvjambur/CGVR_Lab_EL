@@ -1,8 +1,18 @@
 // Installs window.__app for the debug API (debug-api.md).
 // ctx supplies getters so the API always reads current state.
-import { getTarget, doInteract, animateDoor, animatePart, animateWindow,
+import * as THREE from 'three';
+import { castTarget, doInteract, animateDoor, animatePart, animateWindow,
          doToggle, getParts, getWindows } from '../modes/interactions.js';
 import { setLightOn, roomLights } from '../three/lights.js';
+import { update as storeUpdate } from '../core/store.js';
+import { nextId } from '../core/schema.js';
+
+function waitReady() {
+  return new Promise(resolve => {
+    if (window.__app?.ready) { resolve(); return; }
+    const h = setInterval(() => { if (window.__app?.ready) { clearInterval(h); resolve(); } }, 50);
+  });
+}
 
 export function installDebugApi(ctx) {
   function mkCbs() {
@@ -49,7 +59,10 @@ export function installDebugApi(ctx) {
     appearance: (partial) => ctx.appearance(partial),
 
     // ── Phase 2 ───────────────────────────────────────────────────────────────
-    target: () => getTarget(),
+    target: () => {
+      const { house, furniture, layout } = ctx.getScene();
+      return castTarget(ctx.getCamera(), house, furniture, layout);
+    },
 
     interact: () => {
       const { house, furniture, layout } = ctx.getScene();
@@ -98,6 +111,58 @@ export function installDebugApi(ctx) {
     window: (id, open) => {
       const { house } = ctx.getScene();
       return animateWindow(id, open, house);
+    },
+
+    // ── Design API ───────────────────────────────────────────────────────────
+    add: async (type, opts = {}) => {
+      let newId;
+      storeUpdate(l => {
+        newId = nextId(l, 'F');
+        const entry = { id: newId, type, x: opts.x ?? 0, y: opts.y ?? 0, elev: opts.elev ?? 0, rot: [0, 0, 0], scale: [1, 1, 1] };
+        if (type.startsWith('prim_')) entry.state = { material: opts.material || 'wood' };
+        l.furniture.push(entry);
+      }, 'add');
+      await waitReady();
+      return newId;
+    },
+
+    select: (id) => ctx.designSelect?.(id),
+
+    transform: (id, opts = {}) => {
+      const { furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item) return { ok: false, reason: 'Unknown id ' + id };
+      item.object.rotation.order = 'YXZ';
+      if (opts.pos) item.object.position.set(opts.pos[0], opts.pos[2] ?? 0, opts.pos[1]);
+      if (opts.rot) item.object.rotation.set(...opts.rot.map(THREE.MathUtils.degToRad));
+      if (opts.scale) { const s = Array.isArray(opts.scale) ? opts.scale : [opts.scale, opts.scale, opts.scale]; item.object.scale.set(...s); }
+      item.object.updateMatrix();
+      storeUpdate(l => {
+        const e = l.furniture.find(x => x.id === id);
+        if (!e) return;
+        const o = item.object;
+        e.x = o.position.x; e.y = o.position.z; e.elev = o.position.y;
+        e.rot = [THREE.MathUtils.radToDeg(o.rotation.x), THREE.MathUtils.radToDeg(o.rotation.y), THREE.MathUtils.radToDeg(o.rotation.z)];
+        e.scale = [o.scale.x, o.scale.y, o.scale.z];
+      }, '');
+      return { ok: true };
+    },
+
+    matrix: (id) => {
+      const { furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item) return null;
+      item.object.updateMatrixWorld(true);
+      return [...item.object.matrix.elements];
+    },
+
+    material: (id, key) => {
+      const { furniture } = ctx.getScene();
+      const item = furniture.items.get(id);
+      if (!item) return null;
+      item.setMaterial?.(key);
+      storeUpdate(l => { const e = l.furniture.find(x => x.id === id); if (e) e.state = { ...e.state, material: key }; }, '');
+      return key;
     },
   };
 }

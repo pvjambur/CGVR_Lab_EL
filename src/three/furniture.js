@@ -1,5 +1,23 @@
 import * as THREE from 'three';
 import { instantiate, entryFor } from './assets.js';
+import { primitiveMaterial } from './materials.js';
+
+export const PRIM_CATALOG = {
+  prim_cube:     { type: 'prim_cube',     label: 'Cube',     size: [0.5, 0.5, 0.5], mount: 'floor', parts: [], category: 'Primitives' },
+  prim_sphere:   { type: 'prim_sphere',   label: 'Sphere',   size: [0.6, 0.6, 0.6], mount: 'floor', parts: [], category: 'Primitives' },
+  prim_cylinder: { type: 'prim_cylinder', label: 'Cylinder', size: [0.5, 0.7, 0.5], mount: 'floor', parts: [], category: 'Primitives' },
+};
+
+function buildPrimMesh(type, matKey) {
+  let geo;
+  if (type === 'prim_sphere')   geo = new THREE.SphereGeometry(0.3, 48, 24);
+  else if (type === 'prim_cylinder') geo = new THREE.CylinderGeometry(0.25, 0.25, 0.7, 48);
+  else                          geo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+  const mesh = new THREE.Mesh(geo, primitiveMaterial(matKey));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.name = '__prim__';
+  return mesh;
+}
 
 // Apply a layout entry's placement to an object (plan x/y -> world x/z, elev -> world y, YXZ Euler).
 export function applyEntryTransform(object, entry) {
@@ -48,17 +66,41 @@ function tagInteractive(object, entry, cat) {
 }
 
 async function buildItem(entry) {
-  const object = await instantiate(entry);
+  const isPrim = entry.type in PRIM_CATALOG;
+  let object, cat;
+
+  if (isPrim) {
+    cat = PRIM_CATALOG[entry.type];
+    const matKey = entry.state?.material || 'wood';
+    const mesh = buildPrimMesh(entry.type, matKey);
+    mesh.position.y = cat.size[1] / 2;
+    object = new THREE.Group();
+    object.rotation.order = 'YXZ';
+    object.userData = { id: entry.id, type: entry.type, size: cat.size, catalog: cat };
+    object.add(mesh);
+  } else {
+    object = await instantiate(entry);
+    cat = entryFor(entry.type) || {};
+  }
+
   applyEntryTransform(object, entry);
-  const cat = entryFor(entry.type) || {};
   const record = { id: entry.id, type: entry.type, object, catalog: cat, spin: !!cat.spin, screen: !!cat.screen, on: false };
+
+  if (isPrim) {
+    record.materialKey = entry.state?.material || 'wood';
+    record.setMaterial = (key) => {
+      record.materialKey = key;
+      const mesh = object.getObjectByName('__prim__');
+      if (mesh) { mesh.material.dispose(); mesh.material = primitiveMaterial(key); }
+    };
+  }
 
   if (cat.light) {
     const pl = new THREE.PointLight(new THREE.Color(cat.light.color), 0, 0, 2);
     pl.position.set(0, cat.light.y * cat.size[1], 0); pl.castShadow = false;
     object.add(pl);
     record.light = pl; record.lightIntensity = cat.light.intensity; record.lightColor = cat.light.color;
-    setLampOn(record, entry.state?.on ?? true); // lamps start on (matches the reference renders)
+    setLampOn(record, entry.state?.on ?? true);
   }
   if (cat.screen) setScreenGlow(object, entry.state?.on ?? false);
   record.setOn = (on) => {
@@ -66,7 +108,8 @@ async function buildItem(entry) {
     else if (cat.screen) { record.on = on; setScreenGlow(object, on); }
     else record.on = on;
   };
-  tagInteractive(object, entry, cat);
+  if (isPrim) object.traverse(o => { if (o.isMesh) o.userData.interactive = { kind: 'furniture', id: entry.id }; });
+  else tagInteractive(object, entry, cat);
   return record;
 }
 

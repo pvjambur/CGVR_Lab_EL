@@ -2,20 +2,33 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { Capsule } from 'three/addons/math/Capsule.js';
 import { on } from '../core/bus.js';
-import { buildWorldOctree, buildDoorOctree, resolveCapsule } from '../three/colliders.js';
-import { mountHud, unmountHud, setRoom, setPrompt, showWalkCard, toast } from '../ui/hud.js';
+import { update as storeUpdate } from '../core/store.js';
+import { buildWorldOctree, buildDoorOctree, resolveCapsule, buildObstacleObbs, fitTest } from '../three/colliders.js';
+import { settlePiece } from '../core/geometry.js';
+import { mountHud, unmountHud, setRoom, setPrompt, showInfo, showWalkCard, toast } from '../ui/hud.js';
 import { castTarget, clearHighlight, doInteract, promptFor } from './interactions.js';
 
 // Constants (controls.md — use exactly).
 const EYE_HEIGHT = 1.6, R = 0.30, CAP_START_Y = 0.35, CAP_END_Y = 1.40;
 const WALK_SPEED = 1.6, FAST_SPEED = 3.2, ACCEL_DAMPING = 10;
 const SUBSTEPS = 5, DT_CLAMP = 0.05, PITCH_LIMIT = 85;
+const CARRY_DIST = 1.4, CARRY_FIT_HZ = 15;
+
+// Carry emissive colours (oklch-matched to design tokens).
+const FIT_GREEN = new THREE.Color(0x2f7d4f);
+const FIT_RED   = new THREE.Color(0xb3261e);
 
 let ctx = null, controls = null, worldOctree = null, doorOctree = null;
 let capsule = null, velocity = null;
 const keys = new Set();
 let offLayout = null, offKeyDown = null, offKeyUp = null, onCanvasClick = null;
 let _animating = false;
+
+// ── Carry state ──────────────────────────────────────────────────────────────
+let _carry = null; // { id, item, origPos, origRot, floorY } | null
+let _fitOk = null; // last fitTest result
+let _fitTimer = 0;
+const _carryMats = new Map(); // mat -> { emissive: Color, i: number }
 
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -66,6 +79,11 @@ export function enter(context) {
     if (isTextTarget(e.target)) return;
     keys.add(e.code);
     if (e.code === 'KeyE') interactNow();
+    if (e.code === 'KeyG') handleG();
+    if (e.code === 'KeyR' && _carry) rotateCarried();
+    if (e.code === 'KeyT' && _carry) tiltCarried();
+    if (e.code === 'KeyI') handleI();
+    if (e.code === 'Escape' && _carry) { cancelCarry(); return; }
   };
   offKeyUp = (e) => keys.delete(e.code);
   onCanvasClick = () => interactNow();
@@ -78,6 +96,7 @@ export function enter(context) {
 }
 
 export function exit() {
+  if (_carry) endCarryCleanup(true);
   if (ctx?.canvas) ctx.canvas.removeEventListener('click', onCanvasClick);
   if (controls) { controls.unlock?.(); controls.disconnect?.(); controls.dispose?.(); controls = null; }
   window.removeEventListener('keydown', offKeyDown);
@@ -131,7 +150,9 @@ export function update(dt) {
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
   stepPhysics(dt, f, r, fast);
   updateRoomLabel();
-  if (document.pointerLockElement) {
+  if (_carry) {
+    updateCarry(dt);
+  } else if (document.pointerLockElement) {
     const target = castTarget(ctx.camera, ctx.house, ctx.furniture, ctx.layout());
     const p = promptFor(target, ctx.house, ctx.furniture, ctx.layout());
     setPrompt(p?.action, p?.sub);
@@ -144,6 +165,185 @@ function updateRoomLabel() {
   let room = 'Outside';
   for (const rm of l.rooms) if (pointInPoly(x, y, rm.poly)) { room = rm.name; break; }
   setRoom(`${room} . ${ctx.getTime()}`);
+}
+
+// ── Carry system ──────────────────────────────────────────────────────────────
+
+function handleG() {
+  if (!document.pointerLockElement) return;
+  if (_carry) { drop(); return; }
+  const target = castTarget(ctx.camera, ctx.house, ctx.furniture, ctx.layout());
+  if (target?.kind === 'furniture') grab(target.id);
+}
+
+function handleI() {
+  if (!document.pointerLockElement && !_carry) return;
+  const target = _carry
+    ? { id: _carry.id }
+    : castTarget(ctx.camera, ctx.house, ctx.furniture, ctx.layout());
+  if (!target) return;
+  const item = ctx.furniture.items.get(target.id);
+  if (!item) return;
+  const c = item.catalog;
+  if (!c) return;
+  const [w, h, d] = c.size;
+  const partsStr = c.parts?.length ? `<br>Parts: ${c.parts.map(p => p.name).join(', ')}` : '';
+  showInfo(`<b>${c.label}</b> · ${c.type}<br>${w}×${h}×${d} m${partsStr}<br>Model: Kenney Furniture Kit (CC0)`);
+}
+
+export function grab(id) {
+  if (!ctx) return { ok: false, reason: 'Not in walk mode' };
+  const item = ctx.furniture.items.get(id);
+  if (!item) return { ok: false, reason: 'Unknown item ' + id };
+  const c = item.catalog;
+  if (!c || c.mount !== 'floor' || c.noCollide) return { ok: false, reason: 'Cannot carry this item' };
+  if (_carry) cancelCarry();
+
+  item.object.updateMatrixWorld(true);
+  const camYaw = new THREE.Euler().setFromQuaternion(ctx.camera.quaternion, 'YXZ').y;
+  _carry = {
+    id, item,
+    origPos: item.object.position.clone(),
+    origRot: item.object.rotation.clone(),
+    floorY: item.object.position.y,
+    yawOffset: item.object.rotation.y - camYaw, // maintain relative rotation as camera turns
+    rx: item.object.rotation.x,
+  };
+  item.isCarried = true;
+
+  item.object.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.userData._savedTransparent = m.transparent;
+      m.userData._savedOpacity = m.opacity;
+      m.transparent = true; m.opacity = 0.85;
+    }
+  });
+
+  rebuildWorld(); // exclude carried item from world octree
+  _fitTimer = 0; _fitOk = null;
+  return { ok: true };
+}
+
+export function drop() {
+  if (!_carry) return { ok: false, reason: 'Not carrying anything' };
+  runFitTest();
+  if (!_fitOk?.ok) {
+    toast('Blocked by ' + (_fitOk?.blockers?.[0] || 'obstacle'));
+    return { ok: false, blockers: _fitOk?.blockers || [] };
+  }
+
+  const { item, id } = _carry;
+  const nx = item.object.position.x, ny = item.object.position.y, nz = item.object.position.z;
+  const rx = item.object.rotation.x, ry = item.object.rotation.y, rz = item.object.rotation.z;
+
+  endCarryCleanup(false);
+
+  storeUpdate(l => {
+    const e = l.furniture.find(x => x.id === id);
+    if (e) {
+      e.x = nx; e.y = nz; e.elev = ny;
+      e.rot = [
+        THREE.MathUtils.radToDeg(rx),
+        THREE.MathUtils.radToDeg(ry),
+        THREE.MathUtils.radToDeg(rz),
+      ];
+    }
+  }, '');
+
+  return { ok: true };
+}
+
+function cancelCarry() {
+  if (!_carry) return;
+  endCarryCleanup(true);
+  rebuildWorld();
+}
+
+function endCarryCleanup(restore) {
+  const { item } = _carry;
+  for (const [m, s] of _carryMats) { m.emissive.copy(s.emissive); m.emissiveIntensity = s.i; }
+  _carryMats.clear();
+  item.object.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.transparent = m.userData._savedTransparent ?? false;
+      m.opacity = m.userData._savedOpacity ?? 1;
+    }
+  });
+  if (restore) {
+    item.object.position.copy(_carry.origPos);
+    item.object.rotation.copy(_carry.origRot);
+    item.object.updateMatrixWorld(true);
+  }
+  item.isCarried = false;
+  _carry = null; _fitOk = null;
+}
+
+function setCarryEmissive(color, intensity) {
+  if (!_carry) return;
+  _carry.item.object.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (!_carryMats.has(m)) _carryMats.set(m, { emissive: m.emissive.clone(), i: m.emissiveIntensity });
+      m.emissive.copy(color); m.emissiveIntensity = intensity;
+    }
+  });
+}
+
+function runFitTest() {
+  if (!_carry || !ctx) return;
+  const { item, id } = _carry;
+  const obstacles = buildObstacleObbs(ctx.layout(), ctx.house, ctx.furniture, id);
+  _fitOk = fitTest(item.object, item.catalog.size, obstacles);
+  if (_fitOk.ok) {
+    setCarryEmissive(FIT_GREEN, 0.35);
+    setPrompt('G  Drop', '');
+  } else {
+    setCarryEmissive(FIT_RED, 0.6);
+    setPrompt('G  Drop', 'Blocked by ' + _fitOk.blockers[0]);
+  }
+}
+
+function rotateCarried() {
+  if (!_carry) return;
+  _carry.yawOffset += Math.PI / 2;
+  applyCarryPose();
+  settlePiece(_carry.item.object, _carry.item.catalog.size);
+  _carry.floorY = _carry.item.object.position.y;
+}
+
+function tiltCarried() {
+  if (!_carry) return;
+  _carry.rx = Math.abs(_carry.rx - Math.PI / 2) < 0.1 ? 0 : Math.PI / 2;
+  applyCarryPose();
+  settlePiece(_carry.item.object, _carry.item.catalog.size);
+  _carry.floorY = _carry.item.object.position.y;
+}
+
+function applyCarryPose() {
+  const { item } = _carry;
+  const camYaw = new THREE.Euler().setFromQuaternion(ctx.camera.quaternion, 'YXZ').y;
+  item.object.rotation.y = camYaw + _carry.yawOffset;
+  item.object.rotation.x = _carry.rx;
+  item.object.updateMatrixWorld(true);
+}
+
+function updateCarry(dt) {
+  const { item } = _carry;
+  const { forward } = basis(ctx.camera);
+  item.object.position.set(
+    capsule.end.x + forward.x * CARRY_DIST,
+    _carry.floorY,
+    capsule.end.z + forward.z * CARRY_DIST,
+  );
+  applyCarryPose();
+
+  _fitTimer -= dt;
+  if (_fitTimer <= 0) {
+    _fitTimer = 1 / CARRY_FIT_HZ;
+    runFitTest();
+  }
 }
 
 // ── Debug API ──────────────────────────────────────────────────────────────

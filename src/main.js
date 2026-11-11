@@ -15,8 +15,8 @@ import { createEnvironment, setSunTime } from './three/lights.js';
 import { buildHouse, disposeHouse } from './three/house-builder.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
-import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls } from './modes/design-mode.js';
-import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove } from './modes/walk-mode.js';
+import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls, select as designSelect } from './modes/design-mode.js';
+import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove, grab as walkGrab, drop as walkDrop, getWalkCapsule, notifyDoorOctreeDirty } from './modes/walk-mode.js';
 import { mountPlanEditor, unmountPlanEditor, planCommands } from './plan/plan-editor.js';
 import { installDebugApi } from './debug/debug-api.js';
 
@@ -118,7 +118,7 @@ async function enterMode(mode) {
   if (mode === 'design') {
     if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
     canvas.style.display = '';
-    enterDesign({ camera, canvas, materials, layout: getLayout, house });
+    enterDesign({ camera, canvas, scene, materials, layout: getLayout, house, furniture, catalog });
     applyView(_lastView, camera, getControls(), getLayout(), { animate: false });
     applySun(_sunTime);
   } else if (mode === 'walk') {
@@ -150,6 +150,11 @@ installDebugApi({
     return ok ? preset : listViews(getLayout());
   },
   getLayout,
+  // Live scene references for Phase 2 interactions.
+  getScene: () => ({ house, furniture, layout: getLayout() }),
+  getCamera: () => camera,
+  getWalkCapsule,
+  notifyDoorOctreeDirty,
   load: async (nameOrObject) => {
     let layout;
     if (nameOrObject === 'sample') layout = await (await fetch('/samples/2bhk.json')).json();
@@ -173,7 +178,10 @@ installDebugApi({
     teleport: (x, y, yawDeg = 0, pitchDeg = 0) => walkTeleport(x, y, yawDeg, pitchDeg),
     pos: () => walkPos(),
     move: async (f, r, seconds) => walkMove(f, r, seconds),
+    grab: (id) => walkGrab(id),
+    drop: () => walkDrop(),
   },
+  designSelect: (id) => designSelect(id),
   appearance: (partial) => {
     if (partial === undefined) return getAppearance();
     return setAppearance(partial);
