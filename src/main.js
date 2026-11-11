@@ -3,9 +3,9 @@ import pkg from '../package.json';
 import { params } from './core/url.js';
 import { createEmptyLayout, validateLayout } from './core/schema.js';
 import { getLayout, setLayout } from './core/store.js';
-import { on, emit } from './core/bus.js';
+import { on } from './core/bus.js';
 import { mountShell, setActiveTab, setStatus, setPerf, showToast } from './ui/shell.js';
-import { mountSunPanel, syncSunPanel } from './ui/sun-panel.js';
+import { syncSunPanel } from './ui/sun-panel.js';
 import { createRenderer, attachResize, startLoop, getStats } from './three/renderer.js';
 import { getMaterials } from './three/materials.js';
 import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
@@ -14,23 +14,24 @@ import { buildHouse, disposeHouse } from './three/house-builder.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls } from './modes/design-mode.js';
+import { mountPlanEditor, unmountPlanEditor, planCommands } from './plan/plan-editor.js';
 import { installDebugApi } from './debug/debug-api.js';
 
 // ── 1. Parse params ──────────────────────────────────────────────────────────
 const startMode = params.mode || 'design';
-const startView = params.view || 'iso';
+let _lastView = params.view || 'iso';
 const startTime = params.t || '10:00';
 const debugMode = params.debug;
 
 // ── 2. Mount shell ───────────────────────────────────────────────────────────
 const { canvas } = mountShell();
-setActiveTab('design'); // only design mode is functional in Phase 1
+const viewportWrap = document.getElementById('viewport-wrap');
 
 // ── 3. Renderer, scene, camera ───────────────────────────────────────────────
 const renderer = createRenderer(canvas);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
-attachResize(canvas, camera);
+attachResize(viewportWrap, camera); // size by the wrap so hiding the canvas in Plan mode keeps it valid
 
 // ── 4. Shared materials + environment ────────────────────────────────────────
 const materials = getMaterials(renderer);
@@ -53,14 +54,13 @@ async function fetchLayoutSource(which) {
 const layoutSource = params.layout || (localStorage.getItem('planwalk:layout') ? 'saved' : 'sample');
 const rawLayout = await fetchLayoutSource(layoutSource);
 
-// ── 7. Validate and store (before the layout:changed listener is registered) ─
 {
   const v = validateLayout(rawLayout, catalog);
   if (v.errors.length) console.warn('PlanWalk: layout errors', v.errors);
 }
 setLayout(rawLayout, { record: false });
 
-// ── 8. Build scene ───────────────────────────────────────────────────────────
+// ── 7. Build scene ───────────────────────────────────────────────────────────
 let house = null;
 let furniture = null;
 
@@ -76,35 +76,22 @@ async function buildScene(layout) {
 
   house = buildHouse(layout, materials, templates);
   scene.add(house.group);
-
   furniture = await buildFurniture(layout);
   scene.add(furniture.group);
 }
 
 await buildScene(getLayout());
 
-// ── 9. Enter design mode ─────────────────────────────────────────────────────
-let _currentMode = 'design';
-
-function enterMode(mode) {
-  _currentMode = mode;
-  setActiveTab(mode);
-
-  if (mode === 'design') {
-    enterDesign({ camera, canvas, materials, layout: getLayout, house });
-  }
-}
-
-enterMode('design');
-
-// ── 10. Apply start view and time ─────────────────────────────────────────────
+// ── 8. Modes ──────────────────────────────────────────────────────────────────
+let _currentMode = null;
+let _needsRebuild = false;
 let _sunTime = startTime;
 
 function applySun(hhmm) {
   const result = setSunTime(hhmm, getLayout());
   _sunTime = hhmm;
   syncSunPanel(hhmm, result);
-  updateStatusBar();
+  if (_currentMode === 'design') updateStatusBar();
   return result;
 }
 
@@ -114,14 +101,28 @@ function updateStatusBar() {
   setStatus(`${l.rooms.length} rooms . ${l.walls.length} walls . ${l.furniture.length} items . ${_sunTime}`);
 }
 
-// Give design-mode a moment to create controls before applying view
-applySun(startTime);
-applyView(startView, camera, getControls(), getLayout(), { animate: false });
-// Initial sun-panel readout (slider and readout both synced)
-syncSunPanel(startTime, setSunTime(startTime, getLayout()));
-updateStatusBar();
+async function enterMode(mode) {
+  if (_currentMode === 'design') exitDesign();
+  if (_currentMode === 'plan') unmountPlanEditor();
+  _currentMode = mode;
+  setActiveTab(mode);
 
-// ── 11. Debug API ─────────────────────────────────────────────────────────────
+  if (mode === 'design') {
+    if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
+    canvas.style.display = '';
+    enterDesign({ camera, canvas, materials, layout: getLayout, house });
+    applyView(_lastView, camera, getControls(), getLayout(), { animate: false });
+    applySun(_sunTime);
+  } else if (mode === 'plan') {
+    canvas.style.display = 'none';
+    mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; } });
+  }
+}
+
+await enterMode(startMode);
+if (startMode !== 'design') { applySun(startTime); } // keep the sun state coherent even if Design was never entered
+
+// ── 9. Debug API ──────────────────────────────────────────────────────────────
 installDebugApi({
   version: pkg.version,
   getStats,
@@ -130,25 +131,20 @@ installDebugApi({
     if (name === _currentMode) return;
     if (name === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
     if (name === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
-    if (name === 'plan') { showToast('Plan mode coming in Phase 2'); return; }
     enterMode(name);
   },
   applyView: (preset) => {
     const ok = applyView(preset, camera, getControls(), getLayout(), { animate: false });
+    if (ok) _lastView = preset;
     return ok ? preset : listViews(getLayout());
   },
   getLayout,
   load: async (nameOrObject) => {
     let layout;
-    if (nameOrObject === 'sample') {
-      layout = await (await fetch('/samples/2bhk.json')).json();
-    } else if (nameOrObject === 'empty') {
-      layout = createEmptyLayout();
-    } else if (nameOrObject && typeof nameOrObject === 'object') {
-      layout = nameOrObject;
-    } else {
-      return { ok: false, errors: [`Unknown layout name: ${nameOrObject}`] };
-    }
+    if (nameOrObject === 'sample') layout = await (await fetch('/samples/2bhk.json')).json();
+    else if (nameOrObject === 'empty') layout = createEmptyLayout();
+    else if (nameOrObject && typeof nameOrObject === 'object') layout = nameOrObject;
+    else return { ok: false, errors: [`Unknown layout name: ${nameOrObject}`] };
     const v = validateLayout(layout, catalog);
     if (v.errors.length) return { ok: false, errors: v.errors };
     setLayout(layout, { record: true, reason: 'load' });
@@ -157,55 +153,45 @@ installDebugApi({
   validate: () => validateLayout(getLayout(), catalog),
   getAssets: () => {
     const s = assetStatus();
-    return { catalog: s.catalog, loaded: s.loaded, failed: s.failed };
+    return { catalog: s.catalog?.items?.length ?? 0, loaded: s.loaded.length, failed: s.failed };
   },
   setSun: (hhmm) => applySun(hhmm),
   getDoors: () => house ? [...house.doors.values()].map(d => ({ id: d.id, open: d.open })) : [],
+  plan: planCommands,
 });
 
-// ── 12. layout:changed → rebuild ─────────────────────────────────────────────
+// ── 10. layout:changed ─────────────────────────────────────────────────────────
 on('layout:changed', async ({ reason }) => {
-  if (reason === '' || reason === undefined) return; // boot-time call
-  const layout = getLayout();
-  const v = validateLayout(layout, catalog);
-  if (v.errors.length) {
-    setStatus(v.errors[0], { error: true });
-    return; // keep old scene
-  }
-  exitDesign();
-  await buildScene(layout);
-  enterMode('design');
-  applyView('iso', camera, getControls(), layout, { animate: false });
-  applySun(_sunTime);
+  if (reason === '' || reason === undefined) return; // initial boot store call
+  if (_currentMode === 'plan') { _needsRebuild = true; return; } // the plan editor redraws itself
+  // Design mode (undo/redo/load): validate, then rebuild the 3D scene.
+  const v = validateLayout(getLayout(), catalog);
+  if (v.errors.length) { setStatus(v.errors[0], { error: true }); return; }
+  _needsRebuild = true;
   window.__app.ready = false;
+  await enterMode('design');
   setTimeout(() => { window.__app.ready = true; }, 0);
 });
 
-// ── 13. Mode tab requests (non-design tabs) ───────────────────────────────────
+// ── 11. Tab requests and sun slider ─────────────────────────────────────────────
 on('mode:request', (mode) => {
   if (mode === 'walk') { showToast('Walk mode coming in Phase 2'); return; }
   if (mode === 'ar')   { showToast('AR mode coming in Phase 3'); return; }
-  if (mode === 'plan') { showToast('Plan mode coming in Phase 2'); return; }
   if (mode !== _currentMode) enterMode(mode);
 });
+on('sun:changed', (hhmm) => applySun(hhmm));
 
-// ── 14. Sun slider ────────────────────────────────────────────────────────────
-on('sun:changed', (hhmm) => { applySun(hhmm); });
-
-// ── 15. Render loop ───────────────────────────────────────────────────────────
+// ── 12. Render loop ─────────────────────────────────────────────────────────────
 let firstFrame = true;
 let frameCount = 0;
 
 startLoop((dt) => {
-  updateDesign(dt);
-  tickFurniture(furniture.items, dt);
-  renderer.render(scene, camera);
-
-  if (firstFrame) {
-    firstFrame = false;
-    window.__app.ready = true;
+  if (_currentMode === 'design') {
+    updateDesign(dt);
+    tickFurniture(furniture.items, dt);
+    renderer.render(scene, camera);
   }
-
+  if (firstFrame) { firstFrame = false; window.__app.ready = true; }
   if (debugMode && ++frameCount % 60 === 0) {
     const s = getStats();
     setPerf(`fps ${Math.round(s.fps)} . calls ${s.calls}`);

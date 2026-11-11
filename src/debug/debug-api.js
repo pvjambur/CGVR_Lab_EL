@@ -31,7 +31,8 @@ export function installDebugApi(ctx) {
 
     doors: () => ctx.getDoors(),
 
-    plan: {
+    // Plan editor commands and stats (plan.stats, plan.newEmpty, plan.addWall, ...).
+    plan: ctx.plan || {
       stats: () => {
         const l = ctx.getLayout();
         return { walls: l.walls.length, openings: l.openings.length, rooms: l.rooms.length };
