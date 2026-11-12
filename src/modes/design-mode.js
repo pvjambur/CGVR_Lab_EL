@@ -103,7 +103,8 @@ export function enter(ctx) {
   _tfCtrl.addEventListener('change', () => {
     const item = _selectedId ? _ctx.furniture.items.get(_selectedId) : null;
     if (!item) return;
-    if (!_altHeld && _tfCtrl.mode === 'translate') item.object.position.y = _dragOrigY;
+    // Only pin Y while the user is actively dragging; never on the initial attach-fired change.
+    if (!_altHeld && _tfCtrl.mode === 'translate' && _tfCtrl.dragging) item.object.position.y = _dragOrigY;
     item.object.updateMatrix();
     _outline.setFromObject(item.object);
     _panel?.update(item.object);
@@ -208,6 +209,7 @@ export function select(id) {
   if (!item) return null;
   if (_selectedId && _selectedId !== id) deselect();
   _selectedId = id;
+  _dragOrigY = item.object.position.y; // capture real Y before attach fires a change event
 
   const hasParts = !!(item.catalog?.parts?.length);
   _tfCtrl.attach(item.object);

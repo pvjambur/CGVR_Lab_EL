@@ -18,11 +18,13 @@ import { setDoorOpen } from './core/door-model.js';
 import { initPersistence, loadSaved, downloadJson, openJsonFile } from './share/persist.js';
 import { shareUrl } from './share/codec.js';
 import { mountSaveMenu } from './ui/save-menu.js';
+import { mountDemoMode } from './ui/demo-mode.js';
 import { exportLayoutGLB } from './ar/export.js';
 import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls, select as designSelect } from './modes/design-mode.js';
 import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove, grab as walkGrab, drop as walkDrop, getWalkCapsule, notifyDoorOctreeDirty } from './modes/walk-mode.js';
+import { enter as enterAr, exit as exitAr } from './modes/ar-mode.js';
 import { mountPlanEditor, unmountPlanEditor, planCommands } from './plan/plan-editor.js';
 import { installDebugApi } from './debug/debug-api.js';
 
@@ -128,15 +130,19 @@ async function enterMode(mode) {
   if (_currentMode === 'design') exitDesign();
   if (_currentMode === 'walk') exitWalk();
   if (_currentMode === 'plan') unmountPlanEditor();
+  if (_currentMode === 'ar') exitAr();
   _currentMode = mode;
   setActiveTab(mode);
 
   if (mode !== 'design' && mode !== 'walk' && _needsRebuild) { /* rebuild deferred until a 3D mode */ }
 
   if (mode === 'design') {
+    const wasRebuild = _needsRebuild;
     if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
     canvas.style.display = '';
     enterDesign({ camera, canvas, scene, materials, layout: getLayout, house, furniture, catalog });
+    // After a plan-triggered rebuild the bounds may have changed; always show the full layout.
+    if (wasRebuild) _lastView = 'iso';
     applyView(_lastView, camera, getControls(), getLayout(), { animate: false });
     applySun(_sunTime);
   } else if (mode === 'walk') {
@@ -146,6 +152,16 @@ async function enterMode(mode) {
   } else if (mode === 'plan') {
     canvas.style.display = 'none';
     mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; }, catalog });
+  } else if (mode === 'ar') {
+    if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
+    enterAr({
+      canvas,
+      getLayout,
+      house,
+      furniture,
+      catalog,
+      shareUrl: () => shareUrl(getLayout(), catalog.items, location.origin),
+    });
   }
 }
 
@@ -159,7 +175,6 @@ installDebugApi({
   getMode: () => _currentMode,
   setMode: (name) => {
     if (name === _currentMode) return;
-    if (name === 'ar') { showToast('AR mode coming in Phase 3'); return; }
     enterMode(name);
   },
   applyView: (preset) => {
@@ -215,6 +230,7 @@ installDebugApi({
 // ── 9b. Persistence + Save menu ───────────────────────────────────────────────
 window.__app.shareUrl = () => shareUrl(getLayout(), catalog.items, location.origin);
 initPersistence(getLayout);
+if (params.demo) mountDemoMode();
 async function downloadGlb(scale) {
   showToast('Exporting GLB...');
   try {
@@ -259,7 +275,6 @@ on('layout:changed', async ({ reason }) => {
 
 // ── 11. Tab requests and sun slider ─────────────────────────────────────────────
 on('mode:request', (mode) => {
-  if (mode === 'ar') { showToast('AR mode coming in Phase 3'); return; }
   if (mode !== _currentMode) enterMode(mode);
 });
 on('sun:changed', (hhmm) => applySun(hhmm));

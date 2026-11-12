@@ -137,6 +137,8 @@ export function unmountPlanEditor() {
   E.resizeObs.disconnect();
   E.layoutOff?.();
   E.railOff?.();
+  if (E.keyHandler) window.removeEventListener('keydown', E.keyHandler);
+  if (E.keyUp) window.removeEventListener('keyup', E.keyUp);
   E.canvas.remove();
   E = null;
 }

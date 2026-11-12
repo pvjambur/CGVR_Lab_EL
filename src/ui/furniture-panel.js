@@ -188,14 +188,21 @@ const PRIM_LIST = [
 
 export function showCatalogModal(catalog, onSelect) {
   const dlg = el('dialog', 'dialog');
-  dlg.style.cssText = 'width:600px;max-width:95vw;max-height:85vh;overflow-y:auto;padding:1.5rem';
+  // Constrain the dialog itself; scrolling happens on the inner body div.
+  dlg.style.cssText = 'width:640px;max-width:96vw;max-height:88vh;padding:0;display:flex;flex-direction:column;overflow:hidden;';
 
-  const hdr = el('div', 'flex items-center justify-between mb-4');
+  // Sticky header
+  const hdr = el('div', 'flex items-center justify-between');
+  hdr.style.cssText = 'padding:1rem 1.25rem 0.75rem;border-bottom:1px solid var(--border);flex-shrink:0;';
   hdr.appendChild(el('h2', 'text-base font-semibold', 'Add furniture'));
   const closeBtn = el('button', 'btn'); closeBtn.setAttribute('data-variant', 'ghost'); closeBtn.setAttribute('data-size', 'icon'); closeBtn.innerHTML = '✕';
   closeBtn.addEventListener('click', () => { dlg.close(); dlg.remove(); });
   hdr.appendChild(closeBtn);
   dlg.appendChild(hdr);
+
+  // Scrollable body
+  const body = el('div', '');
+  body.style.cssText = 'overflow-y:auto;flex:1;padding:0.75rem 1.25rem 1.25rem;';
 
   const allItems = [...(catalog?.items || []), ...PRIM_LIST];
   const byCategory = {};
@@ -207,8 +214,9 @@ export function showCatalogModal(catalog, onSelect) {
   }
 
   for (const [cat, items] of Object.entries(byCategory)) {
-    dlg.appendChild(el('h3', 'text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2 mt-4', cat));
-    const grid = el('div', 'grid grid-cols-2 gap-2 sm:grid-cols-3');
+    body.appendChild(el('h3', 'text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2 mt-4', cat));
+    const grid = el('div', 'grid gap-2');
+    grid.style.cssText = 'grid-template-columns:repeat(3,1fr);';
     for (const item of items) {
       const [w, h, d] = item.size || [0, 0, 0];
       const tileBtn = el('button', 'card p-2 text-left hover:bg-accent transition-colors cursor-pointer border border-border');
@@ -217,9 +225,10 @@ export function showCatalogModal(catalog, onSelect) {
       tileBtn.addEventListener('click', () => { onSelect(item.type); dlg.close(); dlg.remove(); });
       grid.appendChild(tileBtn);
     }
-    dlg.appendChild(grid);
+    body.appendChild(grid);
   }
 
+  dlg.appendChild(body);
   document.body.appendChild(dlg);
   dlg.showModal();
   dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.close(); dlg.remove(); } });

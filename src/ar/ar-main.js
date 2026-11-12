@@ -23,14 +23,40 @@ async function main() {
 
   // Parse source: ?demo=1 or #L=<encoded>.
   const params = new URLSearchParams(location.search);
+  const isDemo = params.has('demo');
   let layout;
 
-  if (params.has('demo')) {
-    try {
-      layout = await (await fetch('/samples/2bhk.json')).json();
-    } catch {
-      showError('Could not load demo model.'); return;
+  if (isDemo) {
+    // Demo mode: use hosted GLBs directly so Scene Viewer (Android) can open them.
+    // Skip the export pipeline entirely.
+    nameEl.textContent = 'Sample House';
+    let currentScale = 0.02;
+
+    function setScaleDemo(scale) {
+      if (scale === currentScale) return;
+      currentScale = scale;
+      document.getElementById('btn-tabletop').classList.toggle('active', scale === 0.02);
+      document.getElementById('btn-lifesize').classList.toggle('active', scale === 1);
+      helpEl.textContent = scale === 1 ? HELP_LIFESIZE : HELP_TABLETOP;
+      mv.setAttribute('ar-scale', scale === 1 ? 'fixed' : 'auto');
+      mv.src = scale === 1 ? '/demo/house-full.glb' : '/demo/house-mini.glb';
+      statusEl.textContent = '';
     }
+    document.getElementById('btn-tabletop').addEventListener('click', () => setScaleDemo(0.02));
+    document.getElementById('btn-lifesize').addEventListener('click', () => setScaleDemo(1));
+
+    mv.addEventListener('ar-status', e => {
+      const map = { 'not-presenting': '', 'session-started': 'Starting AR', 'object-placed': 'Placed', 'failed': 'AR is not available on this device. You can still rotate the model above.' };
+      statusEl.textContent = map[e.detail.status] ?? e.detail.status;
+    });
+    mv.addEventListener('load', () => {
+      if (!mv.canActivateAR) statusEl.textContent = 'AR is not available on this device. You can still rotate the model above.';
+    });
+
+    mv.setAttribute('ar-scale', 'auto');
+    mv.src = '/demo/house-mini.glb';
+    statusEl.textContent = '';
+    return;
   } else if (location.hash.startsWith('#L=')) {
     try {
       const catalog = await loadCatalog('/models/');

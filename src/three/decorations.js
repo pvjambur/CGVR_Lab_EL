@@ -20,8 +20,11 @@ function buildTree(rng) {
   trunk.castShadow = trunk.receiveShadow = true;
   group.add(trunk);
 
-  const green = 0x2a6a1e + (Math.round(rng() * 0x101010)); // slight hue variation
-  const canopyMat = new THREE.MeshStandardMaterial({ color: green, roughness: 0.9 });
+  // Per-channel variation to avoid byte-boundary carry distorting hue.
+  const cr = 0x28 + Math.round(rng() * 0x14);  // R: 40–60
+  const cg = 0x5c + Math.round(rng() * 0x20);  // G: 92–124
+  const cb = 0x14 + Math.round(rng() * 0x10);  // B: 20–36
+  const canopyMat = new THREE.MeshStandardMaterial({ color: (cr << 16) | (cg << 8) | cb, roughness: 0.9 });
   for (let i = 0; i < 3; i++) {
     const r = (1.3 - i * 0.3) * scale;
     const h = (1.1 + i * 0.1) * scale;
