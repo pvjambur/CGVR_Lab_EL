@@ -12,7 +12,8 @@ import { createRenderer, attachResize, startLoop, getStats } from './three/rende
 import { getMaterials } from './three/materials.js';
 import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
 import { createEnvironment, setSunTime } from './three/lights.js';
-import { buildHouse, disposeHouse } from './three/house-builder.js';
+import { buildHouse, disposeHouse, setRoofVisible } from './three/house-builder.js';
+import { addDecorations, removeDecorations } from './three/decorations.js';
 import { setDoorOpen } from './core/door-model.js';
 import { initPersistence, loadSaved, downloadJson, openJsonFile } from './share/persist.js';
 import { shareUrl } from './share/codec.js';
@@ -73,6 +74,7 @@ setLayout(rawLayout, { record: false });
 // ── 7. Build scene ───────────────────────────────────────────────────────────
 let house = null;
 let furniture = null;
+let _decorGroup = null;
 
 async function buildScene(layout) {
   // Preserve door open states so a layout change (e.g. add furniture) doesn't re-close open doors.
@@ -82,6 +84,7 @@ async function buildScene(layout) {
     scene.remove(house.group); disposeHouse(house);
   }
   if (furniture) { scene.remove(furniture.group); disposeFurniture(furniture); }
+  if (_decorGroup) removeDecorations(scene, _decorGroup);
 
   const needed = [...new Set([
     ...layout.furniture.filter(f => !f.type.startsWith('prim_')).map(f => f.type),
@@ -97,6 +100,7 @@ async function buildScene(layout) {
   scene.add(house.group);
   furniture = await buildFurniture(layout);
   scene.add(furniture.group);
+  _decorGroup = addDecorations(scene, house.bounds);
 }
 
 await buildScene(getLayout());
@@ -141,7 +145,7 @@ async function enterMode(mode) {
     enterWalk({ camera, canvas, scene, materials, house, furniture, layout: getLayout, getTime: () => _sunTime });
   } else if (mode === 'plan') {
     canvas.style.display = 'none';
-    mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; } });
+    mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; }, catalog });
   }
 }
 
@@ -199,6 +203,12 @@ installDebugApi({
   appearance: (partial) => {
     if (partial === undefined) return getAppearance();
     return setAppearance(partial);
+  },
+  toggleRoof: (visible) => {
+    if (!house) return;
+    const v = visible !== undefined ? visible : !house.roofMeshes[0]?.visible;
+    setRoofVisible(house, v);
+    return v;
   },
 });
 

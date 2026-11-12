@@ -213,6 +213,40 @@ function drawMeasure(ctx, v, m) {
   }
 }
 
+function drawFurniture(ctx, v, layout, catalog) {
+  if (!layout.furniture?.length) return;
+  const byType = catalog ? new Map(catalog.map(i => [i.type, i])) : new Map();
+  ctx.save();
+  for (const f of layout.furniture) {
+    const cat = byType.get(f.type);
+    const [w, , d] = cat ? cat.size : [0.8, 0.8, 0.8];
+    const yaw = (f.rot?.[1] ?? 0) * (Math.PI / 180);
+    const sx = tx(v, f.x), sy = ty(v, f.y);
+    const pw = w * v.scale, pd = d * v.scale;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(yaw);
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#a07840';
+    ctx.strokeStyle = '#7a5a28';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(-pw / 2, -pd / 2, pw, pd);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // label at sufficient zoom
+    if (v.scale >= 30 && cat) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#23262b';
+      ctx.font = '10px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cat.label?.split(' ')[0] ?? f.type, sx, sy);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawPlan(ctx, layout, view, overlays = {}) {
   const canvas = ctx.canvas, W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
@@ -235,6 +269,8 @@ export function drawPlan(ctx, layout, view, overlays = {}) {
   for (const o of layout.openings) { if (!opsByWall.has(o.wall)) opsByWall.set(o.wall, []); opsByWall.get(o.wall).push(o); }
   for (const w of layout.walls) drawWall(ctx, view, w, opsByWall.get(w.id) || []);
   for (const w of layout.walls) for (const o of (opsByWall.get(w.id) || [])) drawOpening(ctx, view, w, o, layout);
+
+  if (overlays.catalog) drawFurniture(ctx, view, layout, overlays.catalog);
 
   if (overlays.hover) entityOutline(ctx, view, layout, overlays.hover, false);
   if (overlays.selection) entityOutline(ctx, view, layout, overlays.selection, true);

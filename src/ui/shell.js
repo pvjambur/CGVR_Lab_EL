@@ -96,7 +96,7 @@ export function mountShell() {
           <button class="btn" data-size="icon" data-variant="ghost" aria-label="Appearance" aria-expanded="false">
             ${SlidersHorizontal16}
           </button>
-          <div data-popover class="card absolute right-0 top-full mt-1 w-72 shadow-lg z-50 p-4" aria-hidden="true">
+          <div data-popover class="card absolute right-0 top-full mt-1 w-72 shadow-lg z-50 p-4 max-h-[calc(100vh-3.5rem)] overflow-y-auto" aria-hidden="true">
             ${_appearanceHTML()}
           </div>
         </div>

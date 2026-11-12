@@ -12,17 +12,20 @@ import { setInspector, setRail, setViewSwitcher, showDaylightPanel, showAbout, s
 import { mountSunPanel } from '../ui/sun-panel.js';
 import { emptyState } from '../ui/inspector.js';
 import { mountFurniturePanel, showCatalogModal } from '../ui/furniture-panel.js';
-import { MousePointer16, Sofa16, Lightbulb16, Scan16, CircleHelp16 } from '../ui/icons.js';
+import { MousePointer16, Sofa16, Lightbulb16, Scan16, CircleHelp16, Roofing16 } from '../ui/icons.js';
 
 // Design constants (controls.md)
 const SNAP_TRANSLATE = 0.05, SNAP_ROTATE_DEG = 15, SNAP_SCALE = 0.05;
 const FIT_GREEN = new THREE.Color(0x2f7d4f), FIT_RED = new THREE.Color(0xb3261e);
+
+let _roofVisible = true;
 
 const DESIGN_RAIL = [
   { id: 'select',        label: 'Select',       icon: MousePointer16, active: true },
   { id: 'add-furniture', label: 'Add furniture', icon: Sofa16 },
   { id: 'add-light',     label: 'Add light',     icon: Lightbulb16 },
   { id: 'fit-test',      label: 'Fit test  F',   icon: Scan16 },
+  { id: 'toggle-roof',   label: 'Toggle roof  R', icon: Roofing16 },
   { id: 'help',          label: 'Help',          icon: CircleHelp16, bottom: true },
 ];
 
@@ -122,6 +125,13 @@ export function enter(ctx) {
     if (id === 'add-light') { _addLightMode = true; canvas.style.cursor = 'crosshair'; }
     if (id === 'fit-test') toggleFitTest();
     if (id === 'select') { _addLightMode = false; canvas.style.cursor = ''; }
+    if (id === 'toggle-roof') {
+      _roofVisible = !_roofVisible;
+      for (const m of _ctx.house?.roofMeshes ?? []) m.visible = _roofVisible;
+      // Update the button active state
+      const btn = document.querySelector('[data-rail-btn="toggle-roof"]');
+      if (btn) btn.setAttribute('data-variant', _roofVisible ? 'ghost' : 'outline');
+    }
   });
 
   canvas.addEventListener('click', _onCanvasClick);

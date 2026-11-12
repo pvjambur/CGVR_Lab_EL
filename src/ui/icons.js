@@ -23,6 +23,19 @@ const P = {
   search:           `<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`,
   circleX:          `<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>`,
   circleCheck:      `<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>`,
+  // Plan tool icons
+  ruler:            `<path d="M21.3 8.7 8.7 21.3c-1 1-2.5 1-3.4 0l-2.6-2.6c-1-1-1-2.5 0-3.4L15.3 2.7c1-1 2.5-1 3.4 0l2.6 2.6c1 1 1 2.5 0 3.4Z"/><path d="m7.5 10.5 2 2"/><path d="m10.5 7.5 2 2"/><path d="m13.5 4.5 2 2"/><path d="m4.5 13.5 2 2"/>`,
+  wall:             `<rect x="2" y="9" width="20" height="6" rx="1"/><line x1="8" y1="9" x2="8" y2="15"/><line x1="16" y1="9" x2="16" y2="15"/>`,
+  doorOpen:         `<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>`,
+  appWindow:        `<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>`,
+  squareDashed:     `<path d="M5 3H3v2"/><path d="M19 3h2v2"/><path d="M5 21H3v-2"/><path d="M19 21h2v-2"/><path d="M9 3h1"/><path d="M14 3h1"/><path d="M9 21h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M3 14v1"/><path d="M21 9v1"/><path d="M21 14v1"/>`,
+  trash2:           `<path d="M3 6h18"/><path d="M19 6v14c0 1.1-.9 2-2 2H7c0-1.1-.9-2-2-2V6"/><path d="M8 6V4c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>`,
+  moveHorizontal:   `<path d="m18 8 4 4-4 4"/><path d="m6 8-4 4 4 4"/><path d="M2 12h20"/>`,
+  roofing:          `<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>`,
+  treeDeciduous:    `<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 5.07V5a3 3 0 1 1 6 0v.07a3.5 3.5 0 0 1 3.24 6.61A4 4 0 0 1 16 19z"/><path d="M12 19v3"/>`,
+  users:            `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
+  car:              `<path d="M19 17H5v-5l3-6h8l3 6v5z"/><path d="M5 17v2"/><path d="M19 17v2"/><circle cx="8.5" cy="17.5" r="1.5"/><circle cx="15.5" cy="17.5" r="1.5"/>`,
+  roofVisible:      `<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/>`,
 };
 
 export const icon = (name, w = 16, h = 16) => svg(P[name] || '', w, h);
@@ -42,3 +55,15 @@ export const Sofa16            = icon('sofa', 16, 16);
 export const Lightbulb16       = icon('lightbulb', 16, 16);
 export const Scan16            = icon('scan', 16, 16);
 export const CircleHelp16      = icon('circleHelp', 16, 16);
+// Plan tool icons
+export const Ruler16           = icon('ruler', 16, 16);
+export const Wall16            = icon('wall', 16, 16);
+export const DoorOpen16        = icon('doorOpen', 16, 16);
+export const AppWindow16       = icon('appWindow', 16, 16);
+export const SquareDashed16    = icon('squareDashed', 16, 16);
+export const Trash216          = icon('trash2', 16, 16);
+export const MoveHorizontal16  = icon('moveHorizontal', 16, 16);
+export const Roofing16         = icon('roofing', 16, 16);
+export const TreeDeciduous16   = icon('treeDeciduous', 16, 16);
+export const Users16           = icon('users', 16, 16);
+export const Car16             = icon('car', 16, 16);

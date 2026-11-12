@@ -4,6 +4,10 @@ import { on } from '../core/bus.js';
 import { setRail, setInspector, setStatus } from '../ui/shell.js';
 import { drawPlan, wallGeo } from './plan-render.js';
 import { TOOLS } from './tools.js';
+import {
+  MousePointer16, Ruler16, Wall16, DoorOpen16, AppWindow16,
+  SquareDashed16, MoveHorizontal16, Trash216, CircleHelp16,
+} from '../ui/icons.js';
 
 const r3 = v => Math.round(v * 1000) / 1000;
 
@@ -81,7 +85,7 @@ export const planStats = planCommands.stats;
 // ── Editor instance ────────────────────────────────────────────────────────
 let E = null;
 
-export function mountPlanEditor(container, { onChange } = {}) {
+export function mountPlanEditor(container, { onChange, catalog } = {}) {
   const canvas = document.createElement('canvas');
   canvas.id = 'plan-canvas';
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none';
@@ -96,6 +100,7 @@ export function mountPlanEditor(container, { onChange } = {}) {
     tool: TOOLS.select, toolName: 'select',
     selection: null, hover: null, overlay: {}, previewLayout: null,
     image: null, imageOpacity: 0.6,
+    catalog: catalog?.items ?? null,
     settings: { wallKind: 'int', doorW: 1.0, winW: 1.2, openW: 1.2, roomName: 'Room', roomFloor: 'wood', calib: null },
     pan: null, drawReq: false,
   };
@@ -150,6 +155,7 @@ function render() {
     image: E.image, imageOpacity: E.imageOpacity,
     hover: E.hover, selection: E.selection,
     draft: E.overlay.draft, ghost: E.overlay.ghost, measure: E.overlay.measure,
+    catalog: E.catalog,
   };
   drawPlan(E.ctx, layout, E.view, overlays);
 }
@@ -322,13 +328,25 @@ function setTool(name) {
 }
 
 // ── rail ─────────────────────────────────────────────────────────────────────
-const ICON = {
-  select: 'V', calibrate: 'C', wall: 'W', door: 'D', window: 'N', opening: 'O', room: 'R', delete: 'Del',
+const PLAN_ICONS = {
+  select:    MousePointer16,
+  calibrate: Ruler16,
+  wall:      Wall16,
+  door:      DoorOpen16,
+  window:    AppWindow16,
+  opening:   MoveHorizontal16,
+  room:      SquareDashed16,
+  delete:    Trash216,
+};
+const PLAN_LABELS = {
+  select: 'Select  V', calibrate: 'Calibrate  C', wall: 'Wall  W',
+  door: 'Door  D', window: 'Window  N', opening: 'Opening  O',
+  room: 'Room  R', delete: 'Delete  Del',
 };
 function buildRail() {
   const order = ['select', 'calibrate', 'wall', 'door', 'window', 'opening', 'room', 'sep', 'delete'];
   setRail(order.map(id => id === 'sep' ? 'sep' : ({
-    id, label: id[0].toUpperCase() + id.slice(1), icon: `<span style="font-weight:600">${ICON[id]}</span>`, active: id === E.toolName,
+    id, label: PLAN_LABELS[id] || id, icon: PLAN_ICONS[id] || '', active: id === E.toolName,
   })));
   E.railOff?.();
   E.railOff = on('rail:action', id => setTool(id));
