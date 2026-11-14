@@ -64,9 +64,11 @@
     <model-viewer id="mv"
       ar ar-modes="webxr scene-viewer quick-look"
       ar-placement="floor" ar-scale="auto"
-      camera-controls touch-action="pan-y"
+      camera-controls touch-action="none"
       environment-image="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.8"
-      interaction-prompt="auto" alt="PlanWalk house model">
+      interaction-prompt="none"
+      min-field-of-view="1deg" max-field-of-view="90deg"
+      alt="PlanWalk house model">
       <button slot="ar-button" id="arBtn">View in your space</button>
     </model-viewer>
 

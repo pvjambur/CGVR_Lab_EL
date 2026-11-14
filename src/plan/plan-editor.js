@@ -216,7 +216,7 @@ function snap(sx, sy, { shift = false, lockFrom = null } = {}) {
 function projectOffset(w, wx, wy) { const g = wallGeo(w); return (wx - g.ax) * g.ux + (wy - g.ay) * g.uy; }
 function wallUnderCursor(sx, sy) {
   const [wx, wy] = s2w(sx, sy); const l = getLayout();
-  let best = null, bestD = 16 / E.view.scale;
+  let best = null, bestD = 24 / E.view.scale;
   for (const w of l.walls) {
     const g = wallGeo(w);
     const t = Math.max(0, Math.min(g.len, (wx - g.ax) * g.ux + (wy - g.ay) * g.uy));
@@ -228,7 +228,7 @@ function wallUnderCursor(sx, sy) {
 function hitTest(sx, sy) {
   const [wx, wy] = s2w(sx, sy); const l = getLayout();
   // openings first
-  let best = null, bestD = 12 / E.view.scale;
+  let best = null, bestD = 18 / E.view.scale;
   for (const o of l.openings) {
     const w = l.walls.find(x => x.id === o.wall); if (!w) continue;
     const g = wallGeo(w);

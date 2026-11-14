@@ -148,10 +148,13 @@ async function _loadPreview(mvWrap, loadingEl, ctx) {
     const mv = document.createElement('model-viewer');
     mv.setAttribute('src', _previewUrl);
     mv.setAttribute('camera-controls', '');
-    mv.setAttribute('touch-action', 'pan-y');
+    mv.setAttribute('touch-action', 'none');
     mv.setAttribute('environment-image', 'neutral');
     mv.setAttribute('exposure', '1');
     mv.setAttribute('shadow-intensity', '0.6');
+    mv.setAttribute('min-field-of-view', '1deg');
+    mv.setAttribute('max-field-of-view', '90deg');
+    mv.setAttribute('interaction-prompt', 'none');
     mv.setAttribute('alt', 'PlanWalk house model preview');
     mv.style.cssText = 'width:100%;height:100%;display:block;--poster-color:#e8ecf0;';
 
