@@ -41,6 +41,14 @@
     .mv-tools button { background: rgba(18,21,27,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
     .mv-tools button[hidden] { display: none; }
     body.in-ar .mv-tools { top: 24px; }
+    /* Tap targets on doors and cupboards; model-viewer keeps them on the model, also in WebXR AR. */
+    .hotspot { background: rgba(255,255,255,0.92); color: #23262b; border: 1px solid rgba(18,21,27,0.25); border-radius: 999px; padding: 3px 8px; font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transform: translateY(-50%); }
+    .hotspot.is-door { background: rgba(194,90,52,0.92); color: #fff; border-color: transparent; }
+    .hotspot.is-open { outline: 2px solid #2f7d4f; }
+    .hotspot:not([data-visible]) { opacity: 0.35; }
+    model-viewer.hide-tags .hotspot { display: none; }
+    /* Zoomed out, labels shrink to dots so they do not pile up; zoom in to read them. */
+    model-viewer.far .hotspot { width: 14px; height: 14px; padding: 0; font-size: 0; }
     #ar-status-line { font-size: 12px; color: var(--ink-2, #5d6168); min-height: 16px; margin: 0; }
     #ar-help-text { font-size: 12px; color: var(--ink-2, #5d6168); line-height: 1.6; margin: 0; }
     #ar-error { margin: 24px 16px; padding: 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--radius, 6px); color: #b91c1c; }
@@ -72,12 +80,13 @@
       camera-controls touch-action="none"
       environment-image="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.8"
       interaction-prompt="none"
-      min-field-of-view="1deg" max-field-of-view="90deg"
+      min-field-of-view="1deg" max-field-of-view="90deg" min-camera-orbit="auto auto 2%"
       alt="PlanWalk house model">
       <button slot="ar-button" id="arBtn">View in your space</button>
       <div class="mv-tools">
         <button id="btn-doors" type="button" hidden>Open doors</button>
         <button id="btn-roof" type="button" hidden>Lift roof</button>
+        <button id="btn-tags" type="button" hidden>Hide labels</button>
       </div>
     </model-viewer>
 
@@ -85,11 +94,11 @@
       <div id="scale-toggle">
         <button data-size-btn="s">Small 1:50</button>
         <button data-size-btn="m" class="active">Table 1:20</button>
-        <button data-size-btn="l">Large 1:10</button>
+        <button data-size-btn="l">Room 1:5</button>
         <button data-size-btn="life">Life size</button>
       </div>
       <p id="ar-status-line">Loading model...</p>
-      <p id="ar-help-text">Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate. Use the buttons to open doors and lift the roof.</p>
+      <p id="ar-help-text">Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate. Tap a door or a cupboard label to open it.</p>
     </div>
   </div>
 </body>

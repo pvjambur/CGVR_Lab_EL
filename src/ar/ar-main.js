@@ -1,17 +1,18 @@
 // Entry point for ar.html: decodes the hash, exports a GLB, drives model-viewer.
 // Each size is exported at its own scale (cached). model-viewer 4.4's `scale`
 // attribute is not used: changing it outside an AR session throws inside its AR
-// renderer. In AR the house can still be pinched to any size (ar-scale="auto").
+// renderer. The phone's own viewers (Scene Viewer, Quick Look) cap pinch zoom at
+// about 10x of the exported size, so larger sizes are offered as their own exports.
 import '@google/model-viewer';
 import { loadCatalog } from '../three/assets.js';
 import { decodeLayout } from '../share/codec.js';
-import { exportLayoutGLB } from './export.js';
+import { exportLayoutAR } from './export.js';
 
-const SIZES = { s: 0.02, m: 0.05, l: 0.1, life: 1 }; // 1:50, 1:20, 1:10, 1:1
+const SIZES = { s: 0.02, m: 0.05, l: 0.2, life: 1 }; // 1:50, 1:20, 1:5, 1:1
 const DEFAULT_SIZE = 'm';
 
-const HELP_TABLETOP = 'Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate. Use the buttons to open doors and lift the roof.';
-const HELP_LIFESIZE = 'Stand in an open space. The front door appears in front of you.';
+const HELP_TABLETOP = 'Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate. Tap a door or a cupboard label to open it. To go bigger than the pinch allows, choose Room 1:5 or Life size.';
+const HELP_LIFESIZE = 'Stand in an open space. The front door appears in front of you. Tap a label to open that door or cupboard.';
 
 const $ = id => document.getElementById(id);
 
@@ -27,10 +28,13 @@ function wireStatus(mv, statusEl) {
   mv.addEventListener('ar-tracking', e => { if (e.detail.status === 'not-tracking') statusEl.textContent = 'Looking for a surface'; });
 }
 
-// Live controls through model-viewer's scene graph API: no reload, so they also work in AR.
-function wireModelControls(mv, isTabletop) {
-  let doorsOpen = false, roofOn = true;
-  const btnDoors = $('btn-doors'), btnRoof = $('btn-roof');
+// Live controls through model-viewer's scene graph and animation API: no reload, so
+// they also work inside a WebXR AR session (hotspots and slotted buttons stay on screen).
+function wireModelControls(mv, isTabletop, getHotspots) {
+  let roofOn = true, labelsOn = true;
+  const open = new Map(); // owner id -> open?
+  const btnDoors = $('btn-doors'), btnRoof = $('btn-roof'), btnTags = $('btn-tags');
+  const perObject = () => mv.availableAnimations?.some(n => n.startsWith('Open:'));
 
   function setRoof(on) {
     roofOn = on;
@@ -43,20 +47,77 @@ function wireModelControls(mv, isTabletop) {
     }
     btnRoof.textContent = on ? 'Lift roof' : 'Put roof on';
   }
-  function setDoors(open) {
-    if (!mv.availableAnimations?.includes('Open')) { btnDoors.hidden = true; return; }
-    doorsOpen = open;
-    mv.animationName = open ? 'Open' : 'Close';
-    mv.play({ repetitions: 1 });
-    btnDoors.textContent = open ? 'Close doors' : 'Open doors';
+
+  // One door or piece: swap its Open/Close clip. Clips hold their last frame.
+  function setOne(id, want) {
+    if (!!open.get(id) === want) return;
+    mv.detachAnimation((want ? 'Close:' : 'Open:') + id, { fade: false });
+    mv.appendAnimation((want ? 'Open:' : 'Close:') + id, { repetitions: 1, fade: false });
+    open.set(id, want);
+    const b = mv.querySelector(`[slot="hotspot-${CSS.escape(id)}"]`);
+    if (b) b.classList.toggle('is-open', want);
   }
-  btnDoors.onclick = () => setDoors(!doorsOpen);
+
+  function doorsOpen() { return getHotspots().filter(h => h.door).some(h => open.get(h.id)); }
+  function setDoors(want) {
+    if (perObject()) {
+      for (const h of getHotspots()) if (h.door) setOne(h.id, want);
+    } else {
+      // Older files (the hosted demo) only have the whole-house clips.
+      mv.animationName = want ? 'Open' : 'Close';
+      mv.play({ repetitions: 1 });
+      open.set('*', want);
+    }
+    btnDoors.textContent = want ? 'Close doors' : 'Open doors';
+  }
+
+  function renderHotspots() {
+    mv.querySelectorAll('[slot^="hotspot-"]').forEach(n => n.remove());
+    open.clear();
+    if (!perObject()) return;
+    for (const h of getHotspots()) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hotspot' + (h.door ? ' is-door' : '');
+      b.slot = 'hotspot-' + h.id;
+      b.dataset.position = h.position.map(v => v.toFixed(4)).join(' ');
+      b.dataset.normal = '0 1 0';
+      b.textContent = h.label;
+      b.title = 'Open or close ' + h.label.toLowerCase();
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        setOne(h.id, !open.get(h.id));
+        if (h.door) btnDoors.textContent = doorsOpen() ? 'Close doors' : 'Open doors';
+      });
+      mv.appendChild(b);
+    }
+    mv.classList.toggle('hide-tags', !labelsOn);
+  }
+
+  btnDoors.onclick = () => setDoors(!(perObject() ? doorsOpen() : open.get('*')));
   btnRoof.onclick = () => setRoof(!roofOn);
+  // Dots when the whole house is in view, labels once the camera is close.
+  const updateFar = () => {
+    const r = mv.getCameraOrbit?.().radius, d = mv.getDimensions?.();
+    if (!r || !d) return;
+    mv.classList.toggle('far', r > 1.3 * Math.max(d.x, d.z));
+  };
+  mv.addEventListener('camera-change', updateFar);
+  btnTags.onclick = () => {
+    labelsOn = !labelsOn;
+    mv.classList.toggle('hide-tags', !labelsOn);
+    btnTags.textContent = labelsOn ? 'Hide labels' : 'Show labels';
+  };
   mv.addEventListener('load', () => {
-    btnDoors.hidden = !mv.availableAnimations?.includes('Open');
+    const anims = mv.availableAnimations || [];
+    btnDoors.hidden = !anims.includes('Open');
     btnRoof.hidden = !(mv.model?.materials || []).some(m => m.name.startsWith('roof'));
+    renderHotspots();
+    updateFar();
+    btnTags.hidden = !perObject();
     // Tabletop starts as a dollhouse: roof lifted, doors swinging open.
     setRoof(!isTabletop());
+    btnDoors.textContent = 'Open doors';
     if (isTabletop()) setDoors(true);
   });
 }
@@ -86,18 +147,19 @@ async function main() {
   nameEl.textContent = isDemo ? 'Sample House' : (layout.name || '');
 
   let size = DEFAULT_SIZE, loaded = null;
-  const urls = {};
+  const cache = {}; // size key -> { url, hotspots }
   const isTabletop = () => size !== 'life';
+  const getHotspots = () => cache[loaded]?.hotspots || [];
 
   async function srcFor(key) {
     // The hosted demo has a 1:50 and a life-size file only.
     if (isDemo) return key === 'life' ? '/demo/house-full.glb' : '/demo/house-mini.glb';
-    if (!urls[key]) {
+    if (!cache[key]) {
       statusEl.textContent = 'Loading model...';
-      const blob = await exportLayoutGLB(layout, { scale: SIZES[key] });
-      urls[key] = URL.createObjectURL(blob);
+      const { blob, hotspots } = await exportLayoutAR(layout, { scale: SIZES[key] });
+      cache[key] = { url: URL.createObjectURL(blob), hotspots };
     }
-    return urls[key];
+    return cache[key].url;
   }
 
   async function setSize(next) {
@@ -107,14 +169,13 @@ async function main() {
     const key = isDemo && next !== 'life' ? 's' : next;
     mv.setAttribute('ar-scale', next === 'life' ? 'fixed' : 'auto');
     if (loaded !== key) {
-      loaded = key;
-      try { mv.src = await srcFor(key); }
+      try { const src = await srcFor(key); loaded = key; mv.src = src; }
       catch (e) { showError('Could not export the model: ' + e.message); }
     }
   }
 
   wireStatus(mv, statusEl);
-  wireModelControls(mv, isTabletop);
+  wireModelControls(mv, isTabletop, getHotspots);
   mv.addEventListener('load', () => {
     statusEl.textContent = mv.canActivateAR ? '' : 'AR is not available on this device. You can still rotate the model above.';
   });

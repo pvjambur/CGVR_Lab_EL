@@ -321,8 +321,18 @@ mountSaveMenu({
 });
 
 // ── 10. layout:changed ─────────────────────────────────────────────────────────
+const FRESH_REASONS = new Set(['load', 'plan:load']);
+let _reframe = false;
+function showLayoutName() {
+  const el = document.getElementById('layout-name');
+  if (el) el.textContent = getLayout()?.name || '';
+}
+showLayoutName();
 on('layout:changed', ({ reason }) => {
+  showLayoutName();
   if (reason === '' || reason === undefined) return; // live edits already shown in the scene
+  // A different house may have another size and origin: frame it instead of keeping the old camera.
+  if (FRESH_REASONS.has(reason)) { _reframe = true; _designCam = null; _lastView = 'iso'; }
   if (_currentMode === 'plan') { _needsRebuild = true; return; } // the plan editor redraws itself
   scheduleRebuild();
 });
@@ -338,11 +348,13 @@ async function scheduleRebuild() {
     do {
       _rebuildAgain = false;
       const v = validateLayout(getLayout(), catalog);
-      if (v.errors.length) { setStatus(v.errors[0], { error: true }); break; }
+      if (v.errors.length) { setStatus(v.errors[0], { error: true }); showToast('Layout not shown: ' + v.errors[0]); break; }
       if (_currentMode === 'ar' || _currentMode === 'plan') { _needsRebuild = true; break; }
       const changed = await buildScene(getLayout());
       if (changed) {
+        applySun(_sunTime); // ground and shadow area follow the new footprint
         if (_currentMode === 'design') refreshDesign({ house, furniture });
+        if (_currentMode === 'design' && _reframe) { applyView('iso', camera, getControls(), getLayout(), { animate: true }); _reframe = false; }
         if (_currentMode === 'walk') refreshWalk({ house, furniture });
       }
       if (_currentMode === 'design') updateStatusBar();

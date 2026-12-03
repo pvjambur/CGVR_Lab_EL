@@ -9,7 +9,7 @@ export const VISION_MODEL = 'qwen/qwen3.8-27b';
 
 export function getKey() {
   try { const k = localStorage.getItem(KEY_STORE); if (k) return k; } catch { /* private mode */ }
-  return import.meta.env?.VITE_GROQ_API_KEY || '';
+  return import.meta.env?.GROQ_API_KEY || import.meta.env?.VITE_GROQ_API_KEY || '';
 }
 export function setKey(k) {
   try { if (k) localStorage.setItem(KEY_STORE, k.trim()); else localStorage.removeItem(KEY_STORE); } catch { /* ignore */ }

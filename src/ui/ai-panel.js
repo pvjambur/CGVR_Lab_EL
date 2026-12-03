@@ -49,11 +49,12 @@ async function send(ctx, text) {
   setBusy(true, 'Thinking');
   _abort = new AbortController();
   try {
-    const { reply, result } = await askAssistant(text, { layout: getLayout(), catalog: ctx.catalog, sizeOf: ctx.sizeOf, history: _history, signal: _abort.signal });
+    const { reply, ops, result } = await askAssistant(text, { layout: getLayout(), catalog: ctx.catalog, sizeOf: ctx.sizeOf, history: _history, signal: _abort.signal });
     _history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
     if (!result.ok) msg('assistant', (reply ? reply + ' ' : '') + 'Not applied: ' + result.errors[0]);
     else if (result.layout) {
-      setLayout(result.layout, { record: true, reason: 'ai' });
+      // A whole new house is framed like a loaded file; small edits keep the camera.
+      setLayout(result.layout, { record: true, reason: ops.some(o => o.op === 'newLayout') ? 'plan:load' : 'ai' });
       msg('assistant', reply || 'Done.', { undoable: true });
     } else msg('assistant', reply || 'Nothing to change.');
   } catch (e) {

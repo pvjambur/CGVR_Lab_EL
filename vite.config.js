@@ -29,6 +29,8 @@ const pwa = VitePWA({
 });
 
 export default defineConfig(({ mode }) => ({
+  // GROQ_API_KEY (the name set in Vercel) is passed to the browser alongside VITE_ vars.
+  envPrefix: ['VITE_', 'GROQ_'],
   plugins: mode === 'https' ? [tailwindcss(), basicSsl(), pwa] : [tailwindcss(), pwa],
   // Suppress Lit (model-viewer) dev-mode console warnings in all build modes.
   define: { 'process.env.NODE_ENV': '"production"' },
