@@ -1,6 +1,7 @@
 // Procedural environment decorations: trees, ground cover.
 // All materials are single-sided MeshStandardMaterial (iPhone AR export rule).
 import * as THREE from 'three';
+import { footprintRects, distanceToFootprint } from '../core/footprint.js';
 
 // Seeded LCG RNG so scene is deterministic across builds.
 function lcg(seed) {
@@ -37,26 +38,65 @@ function buildTree(rng) {
   return group;
 }
 
-export function addDecorations(scene, bounds) {
+// Outward side of the main door, from the footprint: the side whose probe point is outside.
+function mainDoorPath(layout, rects) {
+  const doors = layout.openings.filter(o => o.kind === 'door');
+  const main = doors.find(o => /main/i.test(o.label || '')) || doors[0];
+  if (!main) return null;
+  const w = layout.walls.find(x => x.id === main.wall);
+  if (!w) return null;
+  const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
+  const ux = (w.b[0] - w.a[0]) / len, uy = (w.b[1] - w.a[1]) / len;
+  const cx = w.a[0] + ux * main.offset, cy = w.a[1] + uy * main.offset;
+  for (const s of [1, -1]) {
+    const nx = -uy * s, ny = ux * s;
+    if (distanceToFootprint(rects, cx + nx * 0.6, cy + ny * 0.6) > 0.3) {
+      return { x: cx + nx * (w.t / 2), y: cy + ny * (w.t / 2), nx, ny, width: main.width + 0.4 };
+    }
+  }
+  return null;
+}
+
+function buildPath(p, length) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xbdb6a8, roughness: 0.95 });
+  const geo = new THREE.BoxGeometry(p.width, 0.03, length);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(p.x + p.nx * length / 2, 0.005, p.y + p.ny * length / 2);
+  mesh.rotation.y = Math.atan2(p.nx, p.ny);
+  mesh.receiveShadow = true;
+  mesh.userData.kind = 'path';
+  return mesh;
+}
+
+// Trees ring the real footprint (not its bounding box), so L and U shaped houses
+// never get a tree growing through a wing, and none stand on the entrance path.
+export function addDecorations(scene, bounds, layout) {
   const rng = lcg(42);
   const { minX, maxX, minY: minZ, maxY: maxZ } = bounds;
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
   const hW = (maxX - minX) / 2, hD = (maxZ - minZ) / 2;
+  const rects = layout ? footprintRects(layout) : [{ x0: minX, x1: maxX, y0: minZ, y1: maxZ }];
 
-  // Place trees in a ring around the house, 4–10 m out from the bounds edge
   const decorGroup = new THREE.Group();
   decorGroup.userData.kind = 'decorations';
+  const PATH_LEN = 5;
+  const path = layout ? mainDoorPath(layout, rects) : null;
+  if (path) decorGroup.add(buildPath(path, PATH_LEN));
 
-  const treeCount = 24;
+  const nearPath = (x, z) => {
+    if (!path) return false;
+    const dx = x - path.x, dz = z - path.y;
+    const along = dx * path.nx + dz * path.ny, across = Math.abs(dx * -path.ny + dz * path.nx);
+    return along > -1 && along < PATH_LEN + 3 && across < path.width / 2 + 2.2;
+  };
+
+  const treeCount = 28;
   for (let i = 0; i < treeCount; i++) {
     const angle = rng() * Math.PI * 2;
     const dist = 4 + rng() * 8;
-    const radiusX = hW + dist;
-    const radiusZ = hD + dist;
-    const x = cx + Math.cos(angle) * radiusX;
-    const z = cz + Math.sin(angle) * radiusZ;
-    // Skip if too close to house (would clip through walls)
-    if (Math.abs(x - cx) < hW + 1.5 && Math.abs(z - cz) < hD + 1.5) continue;
+    const x = cx + Math.cos(angle) * (hW + dist);
+    const z = cz + Math.sin(angle) * (hD + dist);
+    if (distanceToFootprint(rects, x, z) < 3.2 || nearPath(x, z)) continue;
     const tree = buildTree(rng);
     tree.position.set(x, 0, z);
     decorGroup.add(tree);

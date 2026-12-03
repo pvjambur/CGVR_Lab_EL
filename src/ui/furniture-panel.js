@@ -5,6 +5,7 @@ import { PRIMITIVE_MATERIALS } from '../core/schema.js';
 import { settlePiece, obbFromObject } from '../core/geometry.js';
 import { animatePart, doToggle } from '../modes/interactions.js';
 import { mountMatrixPanel } from './matrix-panel.js';
+import { applyItemColor } from '../three/furniture.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -131,6 +132,18 @@ export function mountFurniturePanel(container, { item, furniture, layout, onComm
       swatches.appendChild(b);
     }
     container.appendChild(card('Material', [swatches]));
+  }
+
+  // Colour: shown live while picking, stored once the picker closes.
+  {
+    const entry = layout.furniture.find(x => x.id === item.id);
+    const pick = el('input'); pick.type = 'color'; pick.className = 'input h-8 w-full p-1';
+    pick.value = entry?.color || '#9a9a9a';
+    pick.setAttribute('aria-label', 'Item colour');
+    pick.addEventListener('input', () => applyItemColor(item.object, pick.value));
+    pick.addEventListener('change', () => storeUpdate(l => { const e = l.furniture.find(x => x.id === item.id); if (e) e.color = pick.value; }, ''));
+    const reset = btn('Original colour', 'ghost', () => storeUpdate(l => { const e = l.furniture.find(x => x.id === item.id); if (e) delete e.color; }, 'colour'));
+    container.appendChild(card('Colour', [pick, entry?.color ? reset : null]));
   }
 
   // Fit result (shown only when fit test is active)

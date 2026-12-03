@@ -126,9 +126,9 @@ export function mountShell() {
 
         <div id="result-callout" class="pw-glass absolute right-3 top-3 w-64 rounded-lg p-3 shadow-sm" style="display:none"></div>
 
-        <div class="pw-glass absolute bottom-3 right-3 flex items-center gap-2 rounded-full px-3 py-1.5 text-muted-foreground shadow-sm text-[12px]">
-          ${Search13} Search anything <kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd>
-        </div>
+        <button id="ai-pill" type="button" class="pw-glass absolute bottom-3 right-3 z-30 flex items-center gap-2 rounded-full px-3 py-1.5 text-muted-foreground shadow-sm text-[12px] cursor-pointer" aria-label="Open the assistant">
+          ${Search13} Ask or scan a drawing <kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd>
+        </button>
       </main>
 
       <aside id="inspector" class="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-sidebar p-3"></aside>

@@ -72,6 +72,8 @@ export function encodeLayout(layout, catalogItems) {
     s: [r2(layout.spawn?.x ?? 0), r2(layout.spawn?.y ?? 0), r0(layout.spawn?.yawDeg ?? 0)],
     w, o, r, l, f,
   };
+  const x = encodeExtras(layout);
+  if (x) compact.x = x;
 
   return LZString.compressToEncodedURIComponent(JSON.stringify(compact));
 }
@@ -138,7 +140,7 @@ export function decodeLayout(str, catalogItems) {
     return fi;
   });
 
-  return {
+  const out = {
     version: 1,
     name: compact.nm,
     units: 'm',
@@ -149,6 +151,34 @@ export function decodeLayout(str, catalogItems) {
     spawn: { x: compact.s[0], y: compact.s[1], yawDeg: compact.s[2] },
     walls, openings, rooms, lights, furniture,
   };
+  if (compact.x) decodeExtras(out, compact.x);
+  return out;
+}
+
+// Optional appearance block (colours, roof). Indexed by position like the rest of the
+// format; older links simply have no "x" and decode exactly as before.
+function encodeExtras(layout) {
+  const pick = (arr, key) => {
+    const m = {};
+    arr.forEach((it, i) => { if (it[key]) m[i] = it[key].replace('#', ''); });
+    return Object.keys(m).length ? m : undefined;
+  };
+  const st = layout.style && Object.keys(layout.style).length ? layout.style : undefined;
+  const x = {
+    st, rf: layout.roof && Object.keys(layout.roof).length ? layout.roof : undefined,
+    wc: pick(layout.walls, 'color'), rc: pick(layout.rooms, 'floorColor'),
+    oc: pick(layout.openings, 'color'), fc: pick(layout.furniture, 'color'),
+  };
+  for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k];
+  return Object.keys(x).length ? x : null;
+}
+
+function decodeExtras(l, x) {
+  const put = (arr, map, key) => { for (const [i, c] of Object.entries(map || {})) if (arr[i]) arr[i][key] = '#' + c; };
+  if (x.st) l.style = x.st;
+  if (x.rf) l.roof = x.rf;
+  put(l.walls, x.wc, 'color'); put(l.rooms, x.rc, 'floorColor');
+  put(l.openings, x.oc, 'color'); put(l.furniture, x.fc, 'color');
 }
 
 export function shareUrl(layout, catalogItems, origin) {

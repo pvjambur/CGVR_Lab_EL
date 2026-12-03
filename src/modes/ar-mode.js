@@ -138,7 +138,7 @@ async function _loadPreview(mvWrap, loadingEl, ctx) {
     await import('@google/model-viewer');
 
     const blob = await exportLayoutGLB(ctx.getLayout(), {
-      scale: 0.02,
+      scale: 0.05,
       house: ctx.house,
       furniture: ctx.furniture,
     });
@@ -157,6 +157,8 @@ async function _loadPreview(mvWrap, loadingEl, ctx) {
     mv.setAttribute('interaction-prompt', 'none');
     mv.setAttribute('alt', 'PlanWalk house model preview');
     mv.style.cssText = 'width:100%;height:100%;display:block;--poster-color:#e8ecf0;';
+    // Doors and cupboards swing open once the preview loads, like on the phone.
+    mv.addEventListener('load', () => { if (mv.availableAnimations?.includes('Open')) { mv.animationName = 'Open'; mv.play({ repetitions: 1 }); } });
 
     loadingEl.remove();
     mvWrap.appendChild(mv);
@@ -195,8 +197,8 @@ function _buildInspector(ctx) {
   btnT.className = 'btn w-full justify-start';
   btnT.setAttribute('data-variant', 'outline');
   btnT.setAttribute('data-size', 'sm');
-  btnT.textContent = 'Download GLB (tabletop 1:50)';
-  btnT.addEventListener('click', () => downloadGlb(0.02));
+  btnT.textContent = 'Download GLB (tabletop 1:20)';
+  btnT.addEventListener('click', () => downloadGlb(0.05));
   wrap.appendChild(btnT);
 
   const btnL = document.createElement('button');

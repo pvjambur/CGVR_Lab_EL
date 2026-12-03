@@ -94,9 +94,27 @@ export function getMaterials(renderer) {
 }
 
 // Wall BoxGeometry group order +x, -x, +y, -y, +z, -z: only the cut top (+y) uses wallTop.
-export function wallMaterialArray() {
+export function wallMaterialArray(color) {
   const m = getMaterials();
-  return [m.wall, m.wall, m.wallTop, m.wall, m.wall, m.wall];
+  const w = color ? tinted(m.wall, color) : m.wall;
+  return [w, w, m.wallTop, w, w, w];
+}
+
+// Shared recoloured copies of a base material, one per (base, colour). Cached like the
+// base materials, so they are never disposed on rebuild and many walls can share one.
+const _tints = new Map();
+export function tinted(base, color) {
+  if (!color) return base;
+  const key = base.uuid + '|' + color;
+  let m = _tints.get(key);
+  if (!m) {
+    m = base.clone();
+    // A textured floor keeps its pattern: colour multiplies the texture.
+    m.color = new THREE.Color(color);
+    m.userData.sharedTint = true;
+    _tints.set(key, m);
+  }
+  return m;
 }
 
 export function primitiveMaterial(key) {

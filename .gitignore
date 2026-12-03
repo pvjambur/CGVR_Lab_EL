@@ -5,3 +5,5 @@ smoke-results
 .tmp
 .vercel
 .DS_Store
+.env.local
+.env.*.local

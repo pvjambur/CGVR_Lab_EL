@@ -48,6 +48,7 @@ export function setSunTime(hhmm, layout) {
   _sun.shadow.camera.updateProjectionMatrix();
   _hemi.intensity = 0.08 + 1.7 * day;
   _ground.position.set(cx, -0.01, cy);
+  _ground.scale.setScalar(Math.max(1, (ext * 2 + 30) / 60)); // big plans keep grass to the horizon
   _scene.background = new THREE.Color(0x0b1020).lerp(new THREE.Color(0xbfd6ea), day);
   return { altitudeDeg: sd.altitudeDeg, azimuthDeg: sd.azimuthDeg, isDay: sd.altitudeDeg > 0 };
 }

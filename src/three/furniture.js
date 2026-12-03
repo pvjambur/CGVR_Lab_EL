@@ -45,6 +45,24 @@ function setLampOn(record, on) {
   });
 }
 
+// Recolour the item's main material: the one covering the most triangles (the fabric
+// of a sofa, the body of a fridge), so trims, metal and glass keep their own colours.
+// Materials here are already per-item clones, so this never leaks to other items.
+export function applyItemColor(object, color) {
+  const area = new Map();
+  object.traverse(o => {
+    if (!o.isMesh) return;
+    const tris = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    for (const m of [].concat(o.material)) {
+      if (m.transparent || m.metalness > 0.5 || m.name === 'lamp') continue;
+      area.set(m, (area.get(m) || 0) + tris);
+    }
+  });
+  let best = null, n = -1;
+  for (const [m, t] of area) if (t > n) { best = m; n = t; }
+  if (best) best.color = new THREE.Color(color);
+}
+
 // Tag every mesh in the item so the interaction raycast can identify it.
 function tagInteractive(object, entry, cat) {
   const partNames = new Set((cat.parts || []).map(p => p.name));
@@ -84,6 +102,7 @@ async function buildItem(entry) {
   }
 
   applyEntryTransform(object, entry);
+  if (entry.color) applyItemColor(object, entry.color);
   const record = { id: entry.id, type: entry.type, object, catalog: cat, spin: !!cat.spin, screen: !!cat.screen, on: false };
 
   if (isPrim) {

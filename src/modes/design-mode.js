@@ -10,15 +10,16 @@ import { buildObstacleObbs, fitTest } from '../three/colliders.js';
 import { applyView, listViews } from '../three/views.js';
 import { setInspector, setRail, setViewSwitcher, showDaylightPanel, showAbout, showResultCallout } from '../ui/shell.js';
 import { mountSunPanel } from '../ui/sun-panel.js';
-import { emptyState } from '../ui/inspector.js';
 import { mountFurniturePanel, showCatalogModal } from '../ui/furniture-panel.js';
 import { MousePointer16, Sofa16, Lightbulb16, Scan16, CircleHelp16, Roofing16 } from '../ui/icons.js';
+import { setRay, pickStructure, structureObjects, boxOf, startDrag, moveDrag, dragOp } from './design-pick.js';
+import { wallPanel, openingPanel, roomPanel, housePanel, elementList } from '../ui/structure-panel.js';
+import { entryFor } from '../three/assets.js';
 
 // Design constants (controls.md)
 const SNAP_TRANSLATE = 0.05, SNAP_ROTATE_DEG = 15, SNAP_SCALE = 0.05;
 const FIT_GREEN = new THREE.Color(0x2f7d4f), FIT_RED = new THREE.Color(0xb3261e);
 
-let _roofVisible = true;
 
 const DESIGN_RAIL = [
   { id: 'select',        label: 'Select',       icon: MousePointer16, active: true },
@@ -34,6 +35,7 @@ let _outline = null, _railOff = null, _viewOff = null, _lastView = 'iso';
 let _selectedId = null, _panel = null;
 let _altHeld = false, _dragOrigY = 0, _fitOn = false, _fitTimer = 0;
 let _addLightMode = false;
+let _struct = null, _structBox = null, _drag = null, _suppressClick = false;
 const _fitBlockerLines = [];
 const _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -97,6 +99,9 @@ export function enter(ctx) {
   _outline = new THREE.BoxHelper(undefined, 0xffffff);
   _outline.visible = false;
   scene.add(_outline);
+  _structBox = new THREE.Box3Helper(new THREE.Box3(), 0xffb020);
+  _structBox.visible = false;
+  scene.add(_structBox);
 
   _tfCtrl.addEventListener('dragging-changed', e => { _orbit.enabled = !e.value; });
   _tfCtrl.addEventListener('mouseDown', () => { if (_selectedId) _dragOrigY = _ctx.furniture.items.get(_selectedId)?.object.position.y ?? 0; });
@@ -126,22 +131,109 @@ export function enter(ctx) {
     if (id === 'add-light') { _addLightMode = true; canvas.style.cursor = 'crosshair'; }
     if (id === 'fit-test') toggleFitTest();
     if (id === 'select') { _addLightMode = false; canvas.style.cursor = ''; }
-    if (id === 'toggle-roof') {
-      _roofVisible = !_roofVisible;
-      for (const m of _ctx.house?.roofMeshes ?? []) m.visible = _roofVisible;
-      // Update the button active state
-      const btn = document.querySelector('[data-rail-btn="toggle-roof"]');
-      if (btn) btn.setAttribute('data-variant', _roofVisible ? 'ghost' : 'outline');
-    }
+    if (id === 'toggle-roof') toggleRoof();
   });
 
   canvas.addEventListener('click', _onCanvasClick);
+  canvas.addEventListener('pointerdown', _onPointerDown);
+  canvas.addEventListener('pointermove', _onPointerMove);
+  window.addEventListener('pointerup', _onPointerUp);
   window.addEventListener('keydown', _onKeyDown);
   window.addEventListener('keyup', _onKeyUp);
 
   showDaylightPanel(true);
   mountSunPanel({ onTimeChange: hhmm => emit('sun:changed', hhmm) });
-  setInspector(emptyState('Nothing selected'));
+  showHome();
+}
+
+function toggleRoof() {
+  const vis = !(_ctx.house?.roofMeshes?.[0]?.visible ?? true);
+  _ctx.setRoofShown?.(vis);
+  const btn = document.querySelector('[data-rail-btn="toggle-roof"]');
+  if (btn) btn.setAttribute('data-variant', vis ? 'ghost' : 'outline');
+}
+
+// Run a structural edit; the scene is rebuilt in place and the selection kept.
+function run(ops) { _ctx?.runOps?.(ops, 'design:edit'); }
+
+// Inspector when nothing is selected: house-wide settings and the element list.
+function showHome() {
+  if (!_ctx) return;
+  const l = _ctx.layout();
+  const wrap = document.createElement('div');
+  wrap.className = 'flex flex-col gap-3';
+  wrap.appendChild(housePanel(l, run));
+  wrap.appendChild(elementList(l, pickFromList, t => entryFor(t)?.label || t));
+  setInspector(wrap);
+}
+
+function pickFromList(sel) {
+  if (sel.kind === 'furniture') { select(sel.id); return; }
+  if (sel.kind === 'light') { showResultCallout('Lights are switched in Walk mode or by the assistant'); return; }
+  selectStructure(sel);
+}
+
+export function selectStructure(sel) {
+  if (!_ctx) return null;
+  if (_selectedId) deselect();
+  _struct = sel;
+  const objs = structureObjects(sel, _ctx.house);
+  if (objs.length) { _structBox.box.copy(boxOf(objs)); _structBox.visible = true; } else _structBox.visible = false;
+  const l = _ctx.layout();
+  const back = document.createElement('button');
+  back.className = 'btn'; back.dataset.variant = 'ghost'; back.dataset.size = 'sm';
+  back.textContent = 'All elements';
+  back.addEventListener('click', () => deselect());
+  let panel;
+  if (sel.kind === 'wall') panel = wallPanel(l, sel.id, run);
+  else if (sel.kind === 'opening') panel = openingPanel(l, sel.id, run);
+  else if (sel.kind === 'room') panel = roomPanel(l, sel.id, run);
+  else panel = housePanel(l, run);
+  const wrap = document.createElement('div');
+  wrap.className = 'flex flex-col gap-3';
+  wrap.append(back, panel);
+  setInspector(wrap);
+  return sel;
+}
+
+// Called by main after an in-place rebuild: keep the same selection on the new objects.
+export function refresh({ house, furniture }) {
+  if (!_ctx) return;
+  _ctx.house = house; _ctx.furniture = furniture;
+  if (_selectedId) {
+    const id = _selectedId;
+    if (furniture.items.has(id)) { _selectedId = null; select(id); }
+    else deselect();
+  } else if (_struct) {
+    const l = _ctx.layout();
+    const exists = _struct.kind === 'roof' || (_struct.kind === 'wall' ? l.walls : _struct.kind === 'room' ? l.rooms : l.openings).some(x => x.id === _struct.id);
+    if (exists) selectStructure(_struct); else deselect();
+  } else showHome();
+  setViewSwitcher(viewSwitcherItems(l2(), _lastView).items, _lastView);
+}
+const l2 = () => _ctx.layout();
+
+function _onPointerDown(e) {
+  if (!_ctx || e.button !== 0 || !_struct || _tfCtrl?.dragging) return;
+  const ray = setRay(e, _ctx.canvas, _ctx.camera);
+  const hit = pickStructure(ray, _ctx.house);
+  if (!hit || hit.kind !== _struct.kind || hit.id !== _struct.id) return;
+  _drag = startDrag(_struct, _ctx.layout(), _ctx.house, hit.point);
+  if (_drag) _orbit.enabled = false;
+}
+
+function _onPointerMove(e) {
+  if (!_drag || !_ctx) return;
+  moveDrag(_drag, setRay(e, _ctx.canvas, _ctx.camera));
+  _structBox.box.copy(boxOf(structureObjects(_struct, _ctx.house)));
+}
+
+function _onPointerUp() {
+  if (!_drag) return;
+  const op = dragOp(_drag);
+  _drag = null;
+  if (_orbit) _orbit.enabled = true;
+  if (op) { _suppressClick = true; run([op]); }
 }
 
 export function exit() {
@@ -150,6 +242,11 @@ export function exit() {
   _railOff?.(); _viewOff?.();
   _tfCtrl?.dispose?.(); _orbit?.dispose();
   _ctx?.canvas.removeEventListener('click', _onCanvasClick);
+  _ctx?.canvas.removeEventListener('pointerdown', _onPointerDown);
+  _ctx?.canvas.removeEventListener('pointermove', _onPointerMove);
+  window.removeEventListener('pointerup', _onPointerUp);
+  if (_structBox && _ctx?.scene) { _ctx.scene.remove(_structBox); _structBox.dispose?.(); }
+  _struct = null; _drag = null;
   window.removeEventListener('keydown', _onKeyDown);
   window.removeEventListener('keyup', _onKeyUp);
   if (_outline && _ctx?.scene) _ctx.scene.remove(_outline);
@@ -161,9 +258,13 @@ export function exit() {
 
 function _onCanvasClick(e) {
   if (!_ctx || e.button !== 0) return;
+  if (_suppressClick) { _suppressClick = false; return; }
   if (_addLightMode) { _clickAddLight(e); return; }
-  const item = _raycastFurniture(e);
-  if (item) select(item.id); else deselect();
+  const hit = _raycastFurniture(e);
+  const sHit = pickStructure(setRay(e, _ctx.canvas, _ctx.camera), _ctx.house);
+  if (hit && (!sHit || hit.distance <= sHit.distance + 0.01)) select(hit.item.id);
+  else if (sHit) selectStructure({ kind: sHit.kind, id: sHit.id });
+  else deselect();
 }
 
 function _onKeyDown(e) {
@@ -177,6 +278,10 @@ function _onKeyDown(e) {
   if (e.code === 'KeyG') toggleSnap();
   if (e.code === 'KeyF') toggleFitTest();
   if (e.code === 'Escape') deselect();
+  if (_struct && !_selectedId && (e.code === 'Delete' || e.code === 'Backspace')) {
+    if (_struct.kind === 'opening') run([{ op: 'removeOpening', id: _struct.id }]);
+    return;
+  }
   if (e.code === 'KeyU' && _selectedId) toggleUpright();
   if (e.code === 'KeyC' && _selectedId) centreInDoorway();
   if ((e.code === 'Delete' || e.code === 'Backspace') && _selectedId) deleteSelected();
@@ -208,6 +313,7 @@ export function select(id) {
   const item = _ctx.furniture.items.get(id);
   if (!item) return null;
   if (_selectedId && _selectedId !== id) deselect();
+  if (_struct) { _struct = null; _structBox.visible = false; }
   _selectedId = id;
   _dragOrigY = item.object.position.y; // capture real Y before attach fires a change event
 
@@ -231,7 +337,8 @@ export function deselect() {
   _tfCtrl?.detach();
   if (_outline) _outline.visible = false;
   _selectedId = null; _panel = null;
-  if (_ctx) setInspector(emptyState('Nothing selected'));
+  _struct = null; if (_structBox) _structBox.visible = false;
+  if (_ctx) showHome();
   showResultCallout(null);
   clearFitOutlines();
 }
@@ -390,5 +497,6 @@ function _raycastFurniture(e) {
   let o = hits[0].object;
   while (o && !o.userData.id) o = o.parent;
   if (!o?.userData.id) return null;
-  return _ctx.furniture.items.get(o.userData.id) || null;
+  const item = _ctx.furniture.items.get(o.userData.id);
+  return item ? { item, distance: hits[0].distance } : null;
 }

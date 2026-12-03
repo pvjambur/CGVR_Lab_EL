@@ -3,7 +3,8 @@ import {
   wallFrame, wallPieces, pieceToBox, floorGeometry, ceilingGeometry, polygonCentroid, boxWithWorldUVs,
 } from '../core/geometry.js';
 import { buildDoorModel, setDoorOpen } from '../core/door-model.js';
-import { getMaterials, wallMaterialArray } from './materials.js';
+import { getMaterials, wallMaterialArray, tinted } from './materials.js';
+import { buildRoof } from './roof.js';
 import { buildRoomLights } from './lights.js';
 
 function planBounds(layout) {
@@ -17,8 +18,9 @@ function planBounds(layout) {
 
 function buildWalls(layout, group, wallMeshes) {
   const H = layout.defaults.wallHeight;
-  const mats = wallMaterialArray();
+  const base = layout.style?.wallColor;
   for (const w of layout.walls) {
+    const mats = wallMaterialArray(w.color || base);
     const ops = layout.openings.filter(o => o.wall === w.id);
     for (const piece of wallPieces(w, ops, H)) {
       const b = pieceToBox(w, piece);
@@ -35,7 +37,7 @@ function buildFloorsCeilings(layout, group, ceilings) {
   const m = getMaterials();
   const H = layout.defaults.wallHeight;
   for (const r of layout.rooms) {
-    const floor = new THREE.Mesh(floorGeometry(r.poly), m[r.floor]);
+    const floor = new THREE.Mesh(floorGeometry(r.poly), tinted(m[r.floor] || m.wood, r.floorColor));
     floor.receiveShadow = true; floor.userData = { kind: 'floor', roomId: r.id };
     group.add(floor);
     const ceil = new THREE.Mesh(ceilingGeometry(r.poly, H), m.ceiling);
@@ -55,7 +57,7 @@ function buildWindow(layout, w, o, group) {
   const half = [[0, o.height / 2 - fr / 2], [0, -(o.height / 2 - fr / 2)], [o.width / 2 - fr / 2, 0], [-(o.width / 2 - fr / 2), 0]];
   const sizes = [[o.width, fr], [o.width, fr], [fr, o.height], [fr, o.height]];
   half.forEach(([x, y], i) => {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(sizes[i][0], sizes[i][1], depth), m.frame);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(sizes[i][0], sizes[i][1], depth), tinted(m.frame, o.color || layout.style?.frameColor));
     bar.position.set(x, y, 0); bar.castShadow = bar.receiveShadow = true;
     bar.userData.interactive = { kind: 'window', id: o.id };
     node.add(bar);
@@ -86,6 +88,13 @@ function buildDoor(layout, w, o, templates, doors, doorFrames, group) {
     }
   });
   d.leaf.traverse(mesh => { if (mesh.isMesh) mesh.userData.interactive = { kind: 'door', id: o.id }; });
+  const doorColor = o.color || layout.style?.doorColor;
+  if (doorColor) d.leaf.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    // Recolour only the wooden leaf, not the metal handle.
+    mesh.material = [].concat(mesh.material).map(mt => (mt.metalness > 0.5 ? mt : tinted(mt, doorColor)));
+    if (mesh.material.length === 1) mesh.material = mesh.material[0];
+  });
   group.add(d.object);
   const frameMesh = []; d.object.traverse(mesh => { if (mesh.isMesh && !d.leaf.getObjectById(mesh.id)) frameMesh.push(mesh); });
   doorFrames.push(...frameMesh);
@@ -107,48 +116,6 @@ function buildSwitch(layout, lt, group, switches) {
   plate.rotation.y = f.rotY;
   plate.userData.interactive = { kind: 'switch', id: lt.id };
   group.add(plate); switches.set(lt.id, plate);
-}
-
-function buildRoof(layout, group, roofMeshes) {
-  const b = planBounds(layout);
-  if (b.minX === Infinity) return;
-  const H = layout.defaults.wallHeight;
-  const ov = 0.4, rise = 1.6;
-  const x0 = b.minX - ov, x1 = b.maxX + ov;
-  const z0 = b.minY - ov, z1 = b.maxY + ov;
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  const peakY = H + rise;
-  const W = x1 - x0, D = z1 - z0;
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xb84a1a, roughness: 0.9 });
-
-  function face(pts, idxs) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts.flat()), 3));
-    geo.setIndex(idxs);
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, roofMat);
-    m.castShadow = m.receiveShadow = true;
-    m.userData.kind = 'roof';
-    group.add(m); roofMeshes.push(m);
-  }
-
-  if (W >= D) {
-    // Ridge along X axis
-    const inset = D * 0.4;
-    const rx0 = x0 + inset, rx1 = x1 - inset;
-    face([[x1,H,z0],[x0,H,z0],[rx0,peakY,cz],[rx1,peakY,cz]], [0,1,2, 0,2,3]); // south
-    face([[x0,H,z1],[x1,H,z1],[rx1,peakY,cz],[rx0,peakY,cz]], [0,1,2, 0,2,3]); // north
-    face([[x0,H,z0],[x0,H,z1],[rx0,peakY,cz]], [0,1,2]);                        // west hip
-    face([[x1,H,z1],[x1,H,z0],[rx1,peakY,cz]], [0,1,2]);                        // east hip
-  } else {
-    // Ridge along Z axis
-    const inset = W * 0.4;
-    const rz0 = z0 + inset, rz1 = z1 - inset;
-    face([[x0,H,z0],[x0,H,z1],[cx,peakY,rz1],[cx,peakY,rz0]], [0,1,2, 0,2,3]); // west
-    face([[x1,H,z1],[x1,H,z0],[cx,peakY,rz0],[cx,peakY,rz1]], [0,1,2, 0,2,3]); // east
-    face([[x1,H,z0],[x0,H,z0],[cx,peakY,rz0]], [0,1,2]);                        // south hip
-    face([[x0,H,z1],[x1,H,z1],[cx,peakY,rz1]], [0,1,2]);                        // north hip
-  }
 }
 
 export function buildHouse(layout, materials, templates) {

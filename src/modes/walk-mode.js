@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { Capsule } from 'three/addons/math/Capsule.js';
-import { on } from '../core/bus.js';
 import { update as storeUpdate } from '../core/store.js';
 import { buildWorldOctree, buildDoorOctree, resolveCapsule, buildObstacleObbs, fitTest } from '../three/colliders.js';
 import { settlePiece } from '../core/geometry.js';
@@ -24,6 +23,7 @@ let capsule = null, velocity = null;
 const keys = new Set();
 let offLayout = null, offKeyDown = null, offKeyUp = null, onCanvasClick = null;
 let _animating = false;
+let _lastPose = null;
 
 // ── Carry state ──────────────────────────────────────────────────────────────
 let _carry = null; // { id, item, origPos, origRot, floorY } | null
@@ -59,8 +59,11 @@ export function enter(context) {
   rebuildWorld();
   doorOctree = buildDoorOctree(ctx.house, ctx.furniture);
 
+  // Return to where the user last stood, unless an edit put that spot outside every room.
   const spawn = ctx.layout().spawn || { x: 0, y: 0, yawDeg: 0 };
-  teleport(spawn.x, spawn.y, spawn.yawDeg || 0, 0);
+  const last = _lastPose && ctx.layout().rooms.some(r => pointInPoly(_lastPose.x, _lastPose.y, r.poly)) ? _lastPose : null;
+  if (last) teleport(last.x, last.y, last.yawDeg, last.pitchDeg);
+  else teleport(spawn.x, spawn.y, spawn.yawDeg || 0, 0);
 
   mountHud({ onWalkClick: () => controls.lock() });
   mountMinimap(document.getElementById('viewport-wrap'), ctx.layout().walls);
@@ -94,12 +97,21 @@ export function enter(context) {
   window.addEventListener('keyup', offKeyUp);
   ctx.canvas.addEventListener('click', onCanvasClick);
 
-  // worldOctree rebuilds on layout:changed only.
-  offLayout = on('layout:changed', () => { if (ctx) { rebuildWorld(); doorOctree = buildDoorOctree(ctx.house, ctx.furniture); } });
+}
+
+// Called by main after an in-place rebuild, with the new scene objects.
+export function refresh({ house, furniture }) {
+  if (!ctx) return;
+  ctx.house = house; ctx.furniture = furniture;
+  rebuildWorld();
+  doorOctree = buildDoorOctree(ctx.house, ctx.furniture);
+  unmountMinimap();
+  mountMinimap(document.getElementById('viewport-wrap'), ctx.layout().walls);
 }
 
 export function exit() {
   if (_carry) endCarryCleanup(true);
+  if (capsule && ctx) _lastPose = pos();
   if (ctx?.canvas) ctx.canvas.removeEventListener('click', onCanvasClick);
   if (controls) { controls.unlock?.(); controls.disconnect?.(); controls.dispose?.(); controls = null; }
   window.removeEventListener('keydown', offKeyDown);
