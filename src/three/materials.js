@@ -1,14 +1,6 @@
 import * as THREE from 'three';
 
-// Seeded RNG (mulberry32) so procedural textures are identical across runs and screenshots match.
-function rng(seed) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { rng, finishMaps, SPEC } from './textures.js';
 
 let _cache = null;
 let _maxAniso = 8;
@@ -75,29 +67,50 @@ export function getMaterials(renderer) {
     tileMatte: canvasTex(drawTileMatte, 1.2),
   };
   _cache = {
-    wall: new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.95 }),
     wallTop: new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 1 }),
     wood: new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 0.55 }),
     tileLarge: new THREE.MeshStandardMaterial({ map: tex.tileLarge, roughness: 0.25 }),
     tileSmall: new THREE.MeshStandardMaterial({ map: tex.tileSmall, roughness: 0.3 }),
     tileMatte: new THREE.MeshStandardMaterial({ map: tex.tileMatte, roughness: 0.7 }),
+    marble: std('marble', false), concrete: std('concrete', false), terracotta: std('tile', true, 0xc0643c, 0.6),
     ceiling: new THREE.MeshStandardMaterial({ color: 0xf6f4ef, roughness: 1 }),
     door: new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.6 }),
     handle: new THREE.MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0.8, roughness: 0.3 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xa9cbe0, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.28, depthWrite: false }),
     frame: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 }),
     switch: new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 }),
-    ground: new THREE.MeshStandardMaterial({ color: 0x8d9a78, roughness: 1 }),
+    ground: std('grass', false, 0xc4cbb0),
+    asphalt: std('asphalt', false),
     _tex: tex,
   };
   return _cache;
 }
 
-// Wall BoxGeometry group order +x, -x, +y, -y, +z, -z: only the cut top (+y) uses wallTop.
-export function wallMaterialArray(color) {
-  const m = getMaterials();
-  const w = color ? tinted(m.wall, color) : m.wall;
-  return [w, w, m.wallTop, w, w, w];
+// A material for a finish drawn in textures.js. Shared and cached, so never disposed.
+function std(key, neutral, color = 0xffffff, rough) {
+  const { map, normalMap } = finishMaps(key, neutral, _maxAniso), sp = SPEC[key];
+  const m = new THREE.MeshStandardMaterial({ name: key, map, color, roughness: rough ?? sp.rough, metalness: sp.metal });
+  if (normalMap) m.normalMap = normalMap;
+  return m;
+}
+
+const PAINT_DEFAULT = '#e6dfd3';
+const _finishes = new Map();
+export function finishMaterial(key, color) {
+  const id = key + '|' + (color || '');
+  let m = _finishes.get(id);
+  if (!m) {
+    const paint = key === 'plaster' || key === 'tile' || key === 'wallpaper';
+    m = std(key, !!color, color || (paint ? PAINT_DEFAULT : 0xffffff));
+    _finishes.set(id, m);
+  }
+  return m;
+}
+
+export function roofMaterial(color, flat) {
+  const m = std(flat ? 'concrete' : 'roofTile', true, new THREE.Color(color));
+  m.name = 'roof';
+  return m;
 }
 
 // Shared recoloured copies of a base material, one per (base, colour). Cached like the
@@ -128,4 +141,18 @@ export function primitiveMaterial(key) {
     case 'terracotta': return new THREE.MeshStandardMaterial({ color: 0xb5653f, roughness: 0.85, metalness: 0 });
     default: return new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6 });
   }
+}
+
+// Give one furniture material a different surface: real metal, fabric, glass and so on.
+const ITEM = {
+  wood: { roughness: 0.5, metalness: 0 }, metal: { roughness: 0.26, metalness: 0.95 }, fabric: { roughness: 0.96, metalness: 0 },
+  leather: { roughness: 0.42, metalness: 0 }, marble: { roughness: 0.12, metalness: 0 }, gloss: { roughness: 0.08, metalness: 0 },
+  matte: { roughness: 1, metalness: 0 }, glass: { roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35, depthWrite: false },
+};
+const ITEM_COLOR = { wood: '#8a5f3c', metal: '#b9bdc3', leather: '#5b3a26', marble: '#ece8df', glass: '#cfe3ee' };
+export function applyItemFinish(mat, finish, hasColor) {
+  const s = ITEM[finish]; if (!s) return;
+  Object.assign(mat, s);
+  if (!hasColor && ITEM_COLOR[finish]) mat.color = new THREE.Color(ITEM_COLOR[finish]);
+  mat.needsUpdate = true;
 }

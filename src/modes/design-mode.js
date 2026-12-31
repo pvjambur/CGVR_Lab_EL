@@ -11,7 +11,7 @@ import { applyView, listViews } from '../three/views.js';
 import { setInspector, setRail, setViewSwitcher, showDaylightPanel, showAbout, showResultCallout } from '../ui/shell.js';
 import { mountSunPanel } from '../ui/sun-panel.js';
 import { mountFurniturePanel, showCatalogModal } from '../ui/furniture-panel.js';
-import { MousePointer16, Sofa16, Lightbulb16, Scan16, CircleHelp16, Roofing16 } from '../ui/icons.js';
+import { Footprints16, MousePointer16, Sofa16, Lightbulb16, Scan16, CircleHelp16, Roofing16 } from '../ui/icons.js';
 import { setRay, pickStructure, structureObjects, boxOf, startDrag, moveDrag, dragOp } from './design-pick.js';
 import { wallPanel, openingPanel, roomPanel, housePanel, elementList } from '../ui/structure-panel.js';
 import { entryFor } from '../three/assets.js';
@@ -26,6 +26,7 @@ const DESIGN_RAIL = [
   { id: 'add-furniture', label: 'Add furniture', icon: Sofa16 },
   { id: 'add-light',     label: 'Add light',     icon: Lightbulb16 },
   { id: 'fit-test',      label: 'Fit test  F',   icon: Scan16 },
+  { id: 'person',        label: 'Walk a person through', icon: Footprints16 },
   { id: 'toggle-roof',   label: 'Toggle roof  R', icon: Roofing16 },
   { id: 'help',          label: 'Help',          icon: CircleHelp16, bottom: true },
 ];
@@ -132,6 +133,7 @@ export function enter(ctx) {
     if (id === 'fit-test') toggleFitTest();
     if (id === 'select') { _addLightMode = false; canvas.style.cursor = ''; }
     if (id === 'toggle-roof') toggleRoof();
+    if (id === 'person') ctx.onPerson?.();
   });
 
   canvas.addEventListener('click', _onCanvasClick);
@@ -162,7 +164,7 @@ function showHome() {
   const l = _ctx.layout();
   const wrap = document.createElement('div');
   wrap.className = 'flex flex-col gap-3';
-  wrap.appendChild(housePanel(l, run));
+  wrap.appendChild(housePanel(l, run, _ctx.noiseState));
   wrap.appendChild(elementList(l, pickFromList, t => entryFor(t)?.label || t));
   setInspector(wrap);
 }
@@ -188,7 +190,7 @@ export function selectStructure(sel) {
   if (sel.kind === 'wall') panel = wallPanel(l, sel.id, run);
   else if (sel.kind === 'opening') panel = openingPanel(l, sel.id, run);
   else if (sel.kind === 'room') panel = roomPanel(l, sel.id, run);
-  else panel = housePanel(l, run);
+  else panel = housePanel(l, run, _ctx.noiseState);
   const wrap = document.createElement('div');
   wrap.className = 'flex flex-col gap-3';
   wrap.append(back, panel);

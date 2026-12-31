@@ -1,6 +1,13 @@
 // Procedural environment decorations: trees, ground cover.
 // All materials are single-sided MeshStandardMaterial (iPhone AR export rule).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSite, roadFrame, ROAD_W } from './site.js';
+import { getMaterials } from './materials.js';
+import { siteOf } from '../core/acoustics.js';
+import { specOf } from '../core/maker.js';
+import { quadOf } from '../core/storeys.js';
+import { boxOf } from '../core/cut.js';
 import { footprintRects, distanceToFootprint } from '../core/footprint.js';
 
 // Seeded LCG RNG so scene is deterministic across builds.
@@ -9,33 +16,43 @@ function lcg(seed) {
   return () => { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 0x100000000; };
 }
 
-function buildTree(rng) {
-  const scale = 0.7 + rng() * 0.9;
-  const group = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.95 });
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09 * scale, 0.14 * scale, 1.6 * scale, 6),
-    trunkMat,
-  );
-  trunk.position.y = 0.8 * scale;
-  trunk.castShadow = trunk.receiveShadow = true;
-  group.add(trunk);
-
-  // Per-channel variation to avoid byte-boundary carry distorting hue.
-  const cr = 0x28 + Math.round(rng() * 0x14);  // R: 40–60
-  const cg = 0x5c + Math.round(rng() * 0x20);  // G: 92–124
-  const cb = 0x14 + Math.round(rng() * 0x10);  // B: 20–36
-  const canopyMat = new THREE.MeshStandardMaterial({ color: (cr << 16) | (cg << 8) | cb, roughness: 0.9 });
-  for (let i = 0; i < 3; i++) {
-    const r = (1.3 - i * 0.3) * scale;
-    const h = (1.1 + i * 0.1) * scale;
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), canopyMat);
-    cone.position.y = (1.6 + i * 0.75) * scale;
-    cone.castShadow = true;
-    group.add(cone);
+// Broadleaf canopy: a few lumpy blobs merged into one geometry (unit size, trunk 1.7 high).
+export function canopyGeometry(seed, detail = 3) {
+  const r = lcg(seed), parts = [];
+  for (const [x, y, z, s] of [[0, 2.6, 0, 1.0], [0.62, 2.25, 0.2, 0.68], [-0.55, 2.3, 0.3, 0.7], [0.08, 2.2, -0.62, 0.66], [0.1, 3.2, 0.1, 0.62]]) {
+    const g = new THREE.IcosahedronGeometry(s, detail), p = g.attributes.position, k = r() * 9;
+    for (let i = 0; i < p.count; i++) {
+      // Same offset for the same corner position, so faces stay joined.
+      const a = p.getX(i), b2 = p.getY(i), c = p.getZ(i), d = 1 + 0.16 * Math.sin(a * 7 + k) * Math.sin(b2 * 8 + k * 2) + 0.1 * Math.sin(c * 11 + k);
+      p.setXYZ(i, a * d + x, b2 * d * 0.86 + y, c * d + z);
+    }
+    // Normals point away from the blob centre: soft foliage shading instead of facets.
+    const n = g.attributes.normal, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.set(p.getX(i) - x, p.getY(i) - y + 0.15, p.getZ(i) - z).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+    parts.push(g);
   }
-  group.rotation.y = rng() * Math.PI * 2;
-  return group;
+  return mergeGeometries(parts);
+}
+
+// All trees in two draw calls each for trunk and canopy.
+function buildTrees(spots, rng) {
+  const g = new THREE.Group();
+  if (!spots.length) return g;
+  const trunkGeo = new THREE.CylinderGeometry(0.07, 0.13, 2.1, 7).translate(0, 1.05, 0);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5f4632, roughness: 0.95 }), spots.length);
+  const kinds = [canopyGeometry(5), canopyGeometry(9)].map((geo, k) => {
+    const n = spots.filter((_, i) => i % 2 === k).length;
+    return n ? new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: 0.35 }), n) : null;
+  });
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), at = [0, 0];
+  spots.forEach((s, i) => {
+    q.setFromAxisAngle(up, rng() * Math.PI * 2);
+    m.compose(new THREE.Vector3(s.x, 0, s.z), q, new THREE.Vector3(s.s, s.s * (0.9 + rng() * 0.3), s.s));
+    trunks.setMatrixAt(i, m);
+    const k = i % 2; kinds[k].setMatrixAt(at[k], m); kinds[k].setColorAt(at[k]++, c.setHSL(0.235 + rng() * 0.06, 0.3 + rng() * 0.14, 0.13 + rng() * 0.07));
+  });
+  for (const o of [trunks, ...kinds]) if (o) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; g.add(o); }
+  return g;
 }
 
 // Outward side of the main door, from the footprint: the side whose probe point is outside.
@@ -77,6 +94,9 @@ export function addDecorations(scene, bounds, layout) {
   const hW = (maxX - minX) / 2, hD = (maxZ - minZ) / 2;
   const rects = layout ? footprintRects(layout) : [{ x0: minX, x1: maxX, y0: minZ, y1: maxZ }];
 
+  // Nothing grows in a pool or on a terrace.
+  for (const f of layout?.furniture || []) { const s = specOf(f.type); if (s && ['pool', 'pergola', 'platform'].includes(s.kind)) rects.push(boxOf(quadOf(f, [s.w, 0, s.d]))); }
+
   const decorGroup = new THREE.Group();
   decorGroup.userData.kind = 'decorations';
   const PATH_LEN = 5;
@@ -90,17 +110,23 @@ export function addDecorations(scene, bounds, layout) {
     return along > -1 && along < PATH_LEN + 3 && across < path.width / 2 + 2.2;
   };
 
-  const treeCount = 28;
-  for (let i = 0; i < treeCount; i++) {
-    const angle = rng() * Math.PI * 2;
-    const dist = 4 + rng() * 8;
-    const x = cx + Math.cos(angle) * (hW + dist);
-    const z = cz + Math.sin(angle) * (hD + dist);
-    if (distanceToFootprint(rects, x, z) < 3.2 || nearPath(x, z)) continue;
-    const tree = buildTree(rng);
-    tree.position.set(x, 0, z);
-    decorGroup.add(tree);
+  const road = layout ? roadFrame(layout, bounds) : null;
+  const onRoad = (x, z) => road && Math.abs((x - road.x) * road.n[0] + (z - road.z) * road.n[1]) < ROAD_W / 2 + 2.4;
+  const spots = [], free = (x, z, gap) => distanceToFootprint(rects, x, z) >= gap && !nearPath(x, z) && !onRoad(x, z);
+  for (let i = 0; i < 46; i++) {
+    const angle = rng() * Math.PI * 2, dist = 4.5 + rng() * 22;
+    const x = cx + Math.cos(angle) * (hW + dist), z = cz + Math.sin(angle) * (hD + dist), s = 0.85 + rng() * 0.75;
+    if (free(x, z, 3.6) && spots.every(p => Math.hypot(p.x - x, p.z - z) > 2.6)) spots.push({ x, z, s });
   }
+  // The planted belt between the house and the street.
+  const belt = layout ? { none: 0, some: 4, dense: 16 }[siteOf(layout).trees] : 0;
+  if (road) for (let i = 0; i < belt; i++) {
+    const a = (Math.floor(i / 2) - (belt / 2 - 1) / 2) * (belt > 8 ? 2.3 : 6), row = ROAD_W / 2 + 2.6 + (belt > 8 ? (i % 2) * 1.6 : 0);
+    const x = road.x - road.n[0] * row + road.t[0] * (a + (i % 2) * 1.1), z = road.z - road.n[1] * row + road.t[1] * (a + (i % 2) * 1.1);
+    if (distanceToFootprint(rects, x, z) > 2 && !nearPath(x, z)) spots.push({ x, z, s: 0.8 + rng() * 0.3 });
+  }
+  decorGroup.add(buildTrees(spots, rng));
+  if (layout) { const site = buildSite(layout, bounds); decorGroup.add(site); decorGroup.userData.tick = site.userData.tick; decorGroup.userData.cars = site.userData.cars; }
 
   scene.add(decorGroup);
   return decorGroup;
@@ -108,8 +134,12 @@ export function addDecorations(scene, bounds, layout) {
 
 export function removeDecorations(scene, decorGroup) {
   if (!decorGroup) return;
+  const shared = new Set(Object.values(getMaterials())); // cached materials outlive a rebuild
   decorGroup.traverse(o => {
-    if (o.isMesh) { o.geometry?.dispose(); o.material?.dispose(); }
+    if (!o.isMesh) return;
+    o.geometry?.dispose();
+    if (!shared.has(o.material)) o.material?.dispose();
+    o.dispose?.();
   });
   scene.remove(decorGroup);
 }

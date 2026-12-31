@@ -6,7 +6,7 @@ import { setRail, setInspector, showToast } from '../ui/shell.js';
 const QR_SIZE = 420;
 const URL_WARN_LEN = 2000;
 
-let _panel = null, _previewUrl = null, _ctx = null;
+let _panel = null, _ctx = null;
 
 // ── Entry point ──────────────────────────────────────────────────────────────
 export async function enter(ctx) {
@@ -96,10 +96,10 @@ export async function enter(ctx) {
 
   // ── model-viewer preview ─────────────────────────────────────────────────────
   const previewSection = document.createElement('div');
-  previewSection.style.cssText = 'flex:1;min-height:260px;padding:0 24px 24px;display:flex;flex-direction:column;gap:8px;';
+  previewSection.style.cssText = 'flex:1;min-height:620px;padding:0 24px 24px;display:flex;flex-direction:column;gap:8px;';
   const previewLabel = document.createElement('p');
   previewLabel.style.cssText = 'font-size:12px;color:var(--muted-foreground,#5d6168);margin:0;';
-  previewLabel.textContent = '3D preview — rotate with mouse, pinch to zoom.';
+  previewLabel.textContent = 'This is the page your phone opens. Try the buttons, tap a label, or step inside a room.';
   previewSection.appendChild(previewLabel);
 
   const mvWrap = document.createElement('div');
@@ -132,39 +132,14 @@ export async function enter(ctx) {
   _loadPreview(mvWrap, loadingEl, ctx);
 }
 
-async function _loadPreview(mvWrap, loadingEl, ctx) {
-  try {
-    // Lazy-import model-viewer (heavy — only when AR tab is active)
-    await import('@google/model-viewer');
-
-    const blob = await exportLayoutGLB(ctx.getLayout(), {
-      scale: 0.05,
-      house: ctx.house,
-      furniture: ctx.furniture,
-    });
-    if (_previewUrl) URL.revokeObjectURL(_previewUrl);
-    _previewUrl = URL.createObjectURL(blob);
-
-    const mv = document.createElement('model-viewer');
-    mv.setAttribute('src', _previewUrl);
-    mv.setAttribute('camera-controls', '');
-    mv.setAttribute('touch-action', 'none');
-    mv.setAttribute('environment-image', 'neutral');
-    mv.setAttribute('exposure', '1');
-    mv.setAttribute('shadow-intensity', '0.6');
-    mv.setAttribute('min-field-of-view', '1deg');
-    mv.setAttribute('max-field-of-view', '90deg');
-    mv.setAttribute('interaction-prompt', 'none');
-    mv.setAttribute('alt', 'PlanWalk house model preview');
-    mv.style.cssText = 'width:100%;height:100%;display:block;--poster-color:#e8ecf0;';
-    // Doors and cupboards swing open once the preview loads, like on the phone.
-    mv.addEventListener('load', () => { if (mv.availableAnimations?.includes('Open')) { mv.animationName = 'Open'; mv.play({ repetitions: 1 }); } });
-
-    loadingEl.remove();
-    mvWrap.appendChild(mv);
-  } catch (e) {
-    loadingEl.textContent = 'Preview unavailable: ' + e.message;
-  }
+// The preview is the phone page itself, so what is shown here is what the phone gets.
+function _loadPreview(mvWrap, loadingEl, ctx) {
+  const share = ctx.shareUrl(), frame = document.createElement('iframe');
+  const u = new URL(share); u.searchParams.set('embed', '1'); frame.src = u.pathname + u.search + u.hash;
+  frame.title = 'Preview of the phone page';
+  frame.style.cssText = 'width:100%;height:100%;border:0;display:block;';
+  frame.addEventListener('load', () => loadingEl.remove());
+  mvWrap.appendChild(frame);
 }
 
 // ── Inspector panel (download buttons) ───────────────────────────────────────
@@ -209,6 +184,12 @@ function _buildInspector(ctx) {
   btnL.addEventListener('click', () => downloadGlb(1));
   wrap.appendChild(btnL);
 
+  for (const [label, fn] of [['Blueprint sheets (PDF)', () => ctx.save('blueprint')], ['CAD drawings (DXF)', () => ctx.save('dxf')], ['CAD 3D model (DXF)', () => ctx.save('dxf3d')]]) {
+    const b = document.createElement('button');
+    b.className = 'btn w-full justify-start'; b.dataset.variant = 'outline'; b.dataset.size = 'sm'; b.textContent = label;
+    b.addEventListener('click', fn); wrap.appendChild(b);
+  }
+
   const hint = document.createElement('p');
   hint.style.cssText = 'font-size:11px;color:var(--muted-foreground,#5d6168);margin:4px 0 0;line-height:1.5;';
   hint.textContent = 'GLB files can be opened in AR Quick Look (iOS) or Scene Viewer (Android) directly from Files.';
@@ -220,7 +201,6 @@ function _buildInspector(ctx) {
 // ── Exit ─────────────────────────────────────────────────────────────────────
 export function exit() {
   if (_panel) { _panel.remove(); _panel = null; }
-  if (_previewUrl) { URL.revokeObjectURL(_previewUrl); _previewUrl = null; }
   if (_ctx?.canvas) _ctx.canvas.style.display = '';
   setRail([]);
   setInspector(null);

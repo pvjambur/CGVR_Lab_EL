@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import {
-  wallFrame, wallPieces, pieceToBox, floorGeometry, ceilingGeometry, polygonCentroid, boxWithWorldUVs,
-} from '../core/geometry.js';
+import { wallFrame, polygonCentroid } from '../core/geometry.js';
 import { buildDoorModel, setDoorOpen } from '../core/door-model.js';
-import { getMaterials, wallMaterialArray, tinted } from './materials.js';
+import { getMaterials, tinted } from './materials.js';
+import { buildWallMesh } from './walls.js';
 import { buildRoof } from './roof.js';
-import { buildRoomLights } from './lights.js';
+import { buildRoomLights, dropRoomLights } from './lights.js';
+import { roomSurface, buildSlab } from './slabs.js';
+import { glassMaterial, windowExtras } from './window-extras.js';
 
-function planBounds(layout) {
+export function planBounds(layout) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const w of layout.walls) for (const [x, y] of [w.a, w.b]) {
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
@@ -17,19 +18,9 @@ function planBounds(layout) {
 }
 
 function buildWalls(layout, group, wallMeshes) {
-  const H = layout.defaults.wallHeight;
-  const base = layout.style?.wallColor;
   for (const w of layout.walls) {
-    const mats = wallMaterialArray(w.color || base);
-    const ops = layout.openings.filter(o => o.wall === w.id);
-    for (const piece of wallPieces(w, ops, H)) {
-      const b = pieceToBox(w, piece);
-      const mesh = new THREE.Mesh(boxWithWorldUVs(...b.size, 1), mats);
-      mesh.position.set(...b.center); mesh.rotation.y = b.rotY;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.userData = { kind: 'wall', wallId: w.id, piece: piece.kind };
-      group.add(mesh); wallMeshes.push(mesh);
-    }
+    const mesh = buildWallMesh(layout, w);
+    group.add(mesh); wallMeshes.push(mesh);
   }
 }
 
@@ -37,10 +28,10 @@ function buildFloorsCeilings(layout, group, ceilings) {
   const m = getMaterials();
   const H = layout.defaults.wallHeight;
   for (const r of layout.rooms) {
-    const floor = new THREE.Mesh(floorGeometry(r.poly), tinted(m[r.floor] || m.wood, r.floorColor));
+    const floor = new THREE.Mesh(roomSurface(r.poly, layout.holes, true), tinted(m[r.floor] || m.wood, r.floorColor));
     floor.receiveShadow = true; floor.userData = { kind: 'floor', roomId: r.id };
     group.add(floor);
-    const ceil = new THREE.Mesh(ceilingGeometry(r.poly, H), m.ceiling);
+    const ceil = new THREE.Mesh(roomSurface(r.poly, layout.ceilHoles, false, H), m.ceiling);
     ceil.castShadow = ceil.receiveShadow = true; ceil.userData = { kind: 'ceiling', roomId: r.id };
     group.add(ceil); ceilings.push(ceil);
   }
@@ -62,9 +53,10 @@ function buildWindow(layout, w, o, group) {
     bar.userData.interactive = { kind: 'window', id: o.id };
     node.add(bar);
   });
+  windowExtras(layout, w, o, node, m.switch);
   const paneW = o.width / 2 + 0.02, paneH = o.height - 0.1;
   [-1, 1].forEach((dir, i) => {
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(paneW, paneH, 0.012), m.glass);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(paneW, paneH, 0.012), glassMaterial(layout, o));
     pane.position.set(dir * (o.width / 4), 0, (i === 0 ? -0.0075 : 0.0075));
     pane.castShadow = false;
     pane.userData.interactive = { kind: 'window', id: o.id };
@@ -118,7 +110,7 @@ function buildSwitch(layout, lt, group, switches) {
   group.add(plate); switches.set(lt.id, plate);
 }
 
-export function buildHouse(layout, materials, templates) {
+export function buildHouse(layout, materials, templates, { register = true } = {}) {
   const group = new THREE.Group();
   const wallMeshes = [], doorFrames = [], ceilings = [], roofMeshes = [];
   const doors = new Map(), windows = new Map(), switches = new Map();
@@ -131,8 +123,8 @@ export function buildHouse(layout, materials, templates) {
     else if (o.kind === 'door') buildDoor(layout, w, o, templates, doors, doorFrames, group);
   }
   for (const lt of layout.lights) if (lt.switch) buildSwitch(layout, lt, group, switches);
-  const lights = buildRoomLights(layout, group, templates);
-  buildRoof(layout, group, roofMeshes);
+  const lights = buildRoomLights(layout, group, templates, register);
+  if (layout.above) buildSlab(layout, group, roofMeshes); else buildRoof(layout, group, roofMeshes);
 
   return { group, doors, windows, switches, lights, wallMeshes, doorFrames, ceilings, roofMeshes, bounds: planBounds(layout) };
 }
@@ -144,6 +136,7 @@ export function setRoofVisible(house, visible) {
 
 export function disposeHouse(result) {
   if (!result) return;
+  dropRoomLights(result.lights);
   for (const mesh of [...result.wallMeshes]) mesh.geometry?.dispose();
   for (const mesh of result.doorFrames) mesh.geometry?.dispose();
   for (const mesh of result.roofMeshes) { mesh.geometry?.dispose(); mesh.material?.dispose(); }

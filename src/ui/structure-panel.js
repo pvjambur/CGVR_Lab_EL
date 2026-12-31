@@ -1,9 +1,15 @@
 // Inspector panels for the house itself (walls, doors, windows, rooms, roof) and the
 // element list. All edits go through runOps, so they are checked and refitted.
+import { TINTS, GRILLES, tintOf } from '../core/glazing.js';
 import { FLOOR_TYPES } from '../core/schema.js';
 import { polyBounds } from '../core/placement.js';
 import { wallLength } from '../core/layout-ops.js';
 import { roofSettings } from '../three/roof.js';
+import { WALL_FINISHES } from '../core/finishes.js';
+import { noisePanel } from './noise-panel.js';
+
+const FLOOR_LABEL = { wood: 'Wood boards', tileLarge: 'Large tiles', tileSmall: 'Small tiles', tileMatte: 'Matte tiles', marble: 'Marble', concrete: 'Polished concrete', terracotta: 'Terracotta tiles' };
+const finishes = first => [...(first ? [['', first]] : []), ...Object.entries(WALL_FINISHES).map(([k, v]) => [k, v.label])];
 
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 function card(title, children) {
@@ -32,11 +38,14 @@ export function wallPanel(l, id, run) {
     stepRow('Move', d => run([{ op: 'moveWall', wall: id, by: d }])),
     hint('Drag the wall in the view to move it. Joined walls stretch, floors follow, doors and windows stay inside the wall.'),
     field('Thickness', select([['0.23', 'Exterior 230 mm'], ['0.115', 'Interior 115 mm']], String(w.t), v => run([{ op: 'setWallThickness', wall: id, t: +v }]))),
+    field('Finish', select(finishes('Same as the room'), w.texture || '', v => run([v ? { op: 'setTexture', target: 'wall', id, texture: v } : { op: 'clearColor', target: 'wall', id }]))),
     field('Colour', colour(w.color || l.style?.wallColor, c => run([{ op: 'setColor', target: 'wall', id, color: c }]))),
     btn('Add window here', () => run([{ op: 'addOpening', kind: 'window', wall: id }])),
     btn('Add door here', () => run([{ op: 'addOpening', kind: 'door', wall: id, width: 0.9 }])),
   ]);
 }
+
+const tints = () => Object.entries(TINTS).map(([k, t]) => [k, t.label]);
 
 export function openingPanel(l, id, run) {
   const o = l.openings.find(x => x.id === id); if (!o) return el('div');
@@ -52,6 +61,9 @@ export function openingPanel(l, id, run) {
     o.kind !== 'opening' ? field('Height (m)', num(o.height, 0.05, v => run([{ op: 'resizeOpening', id, height: v }]))) : null,
     o.kind === 'window' ? field('Sill (m)', num(o.sill, 0.05, v => run([{ op: 'resizeOpening', id, sill: v }]))) : null,
     o.kind !== 'opening' ? field(o.kind === 'door' ? 'Door colour' : 'Frame colour', colour(o.color || (o.kind === 'door' ? l.style?.doorColor || '#8a5a33' : l.style?.frameColor || '#f2f2f2'), c => run([{ op: 'setColor', target: o.kind, id, color: c }]))) : null,
+    o.kind === 'window' ? field('Glass', select(tints(), tintOf(l, o), v => run([{ op: 'setTint', id, tint: v }]))) : null,
+    o.kind === 'window' ? field('Grille', select(Object.entries(GRILLES), o.grille || 'none', v => run([{ op: 'setWindow', id, grille: v }]))) : null,
+    o.kind === 'window' ? field('Sunshade', select([['', 'None'], ['1', 'Projecting shade']], o.shade ? '1' : '', v => run([{ op: 'setWindow', id, shade: !!v }]))) : null,
     btn('Delete', () => run([{ op: 'removeOpening', id }]), 'destructive'),
   ]);
 }
@@ -64,9 +76,10 @@ export function roomPanel(l, id, run) {
   return card(`Room ${r.id}`, [
     field('Name', nm),
     info('Size', `${(b.x1 - b.x0).toFixed(2)} x ${(b.y1 - b.y0).toFixed(2)} m`),
-    field('Floor', select(FLOOR_TYPES.map(f => [f, f]), r.floor, v => run([{ op: 'setFloor', room: id, floor: v }]))),
+    field('Floor', select(FLOOR_TYPES.map(f => [f, FLOOR_LABEL[f] || f]), r.floor, v => run([{ op: 'setFloor', room: id, floor: v }]))),
     field('Floor tint', colour(r.floorColor || '#ffffff', c => run([{ op: 'setColor', target: 'floor', id, color: c }]))),
-    field('Wall colour', colour(l.style?.wallColor, c => run([{ op: 'setColor', target: 'roomWalls', id, color: c }]))),
+    field('Wall finish', select(finishes(r.wallTexture ? '' : 'Same as the house'), r.wallTexture || '', v => v && run([{ op: 'setTexture', target: 'roomWalls', id, texture: v }]))),
+    field('Wall colour', colour(r.wallColor || l.style?.wallColor, c => run([{ op: 'setColor', target: 'roomWalls', id, color: c }]))),
     el('div', 'text-[11px] font-medium mt-1', 'Grow or shrink each side'),
     ...sides,
     btn('Furnish room', () => run([{ op: 'furnishRoom', room: id }])),
@@ -74,17 +87,23 @@ export function roomPanel(l, id, run) {
   ]);
 }
 
-export function housePanel(l, run) {
-  const roof = roofSettings(l);
-  return card('House', [
+export function housePanel(l, run, noiseState) {
+  const roof = roofSettings(l), st = l.style || {};
+  const box = el('div', 'flex flex-col gap-3');
+  box.append(card('House', [
+    field('Outside walls', select(finishes(), st.extTexture || st.wallTexture || 'plaster', v => run([{ op: 'setTexture', target: 'exterior', texture: v }]))),
+    field('Outside colour', colour(st.extColor || st.wallColor || '#e6dfd3', c => run([{ op: 'setColor', target: 'exterior', color: c }]))),
+    field('Inside walls', select(finishes(), st.wallTexture || 'plaster', v => run([{ op: 'setTexture', target: 'interior', texture: v }]))),
     field('Wall colour', colour(l.style?.wallColor || '#e6dfd3', c => run([{ op: 'setColor', target: 'allWalls', color: c }]))),
     field('Door colour', colour(l.style?.doorColor || '#8a5a33', c => run([{ op: 'setColor', target: 'allDoors', color: c }]))),
     field('Window frame colour', colour(l.style?.frameColor || '#f2f2f2', c => run([{ op: 'setColor', target: 'allWindows', color: c }]))),
+    field('Glass in all windows', select(tints(), l.style?.glassTint || 'clear', v => run([{ op: 'setTint', tint: v }]))),
     field('Wall height (m)', num(l.defaults.wallHeight, 0.1, v => run([{ op: 'setWallHeight', height: v }]))),
     field('Roof', select([['hip', 'Hip roof'], ['flat', 'Flat with parapet'], ['none', 'No roof']], roof.style, v => run([{ op: 'setRoof', style: v }]))),
     field('Roof colour', colour(roof.color, c => run([{ op: 'setRoof', color: c }]))),
     roof.style === 'hip' ? field('Roof pitch (deg)', num(roof.pitchDeg, 1, v => run([{ op: 'setRoof', pitchDeg: v }]))) : null,
-  ]);
+  ]), noisePanel(l, run, { el, card, field, select, num, btn, hint }, noiseState));
+  return box;
 }
 
 // Every element of the layout, grouped, each one clickable to select it.

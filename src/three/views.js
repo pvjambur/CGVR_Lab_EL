@@ -27,7 +27,7 @@ function presetFor(name, layout) {
   const b = planBounds(layout);
   const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
   const sx = b.maxX - b.minX, sy = b.maxY - b.minY;
-  const k = Math.max(sx, sy) / 10;
+  const k = Math.max(sx, sy) / 10 * (1 + 0.2 * (layout.storeys?.length || 0)); // taller houses need more distance
   if (name === 'iso')   return { pos: [cx - 9 * k, 13 * k, cy + 12.5 * k], target: [cx, 0, cy], fov: 50 };
   if (name === 'top')   return { pos: [cx, 16 * k + 4, cy + 0.01], target: [cx, 0, cy], fov: 50 };
   if (name === 'front') return { pos: [cx, 2.2, cy + sy / 2 + 9 * k], target: [cx, 1.4, cy], fov: 50 };

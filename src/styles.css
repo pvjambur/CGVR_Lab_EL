@@ -245,3 +245,12 @@
 .ap-swatch:hover { border-color: var(--border); }
 .ap-swatch[data-active] { outline-color: var(--ring); }
 .ap-swatch:focus-visible { outline-color: var(--ring); }
+
+.hud-noise { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--border); color: var(--ok); }
+.hud-noise[data-ok="no"] { color: var(--destructive); }
+.dark .hud-noise[data-ok="no"] { color: oklch(0.72 0.16 26); }
+.hud-auto {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(92%, 620px);
+  padding: 8px 10px 8px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: color-mix(in oklab, var(--card) 92%, transparent); color: var(--foreground); font-size: 13px; pointer-events: auto;
+}
+.hud-auto[hidden] { display: none; }

@@ -4,12 +4,13 @@
 let root = null;
 let els = null;
 
-export function mountHud({ onWalkClick } = {}) {
+export function mountHud({ onWalkClick, onAuto, onStop } = {}) {
   const wrap = document.getElementById('viewport-wrap');
   root = document.createElement('div');
   root.id = 'walk-hud';
   root.innerHTML = `
-    <div class="hud-roomlabel"></div>
+    <div class="hud-roomlabel"><span data-room></span><span data-noise class="hud-noise"></span></div>
+    <div class="hud-auto" hidden><span data-auto-text></span><button class="btn" data-size="xs" data-variant="outline" data-auto-stop>End auto walk</button></div>
     <div class="hud-center">
       <div class="hud-crosshair"></div>
       <div class="hud-prompt" hidden>
@@ -24,6 +25,7 @@ export function mountHud({ onWalkClick } = {}) {
         <section>
           <p class="text-muted-foreground leading-relaxed mb-4">Click to walk. WASD to move, mouse to look, E to interact, G to carry, I for info, Esc to stop.</p>
           <button class="btn w-full" data-variant="primary" data-size="sm">Click to walk</button>
+          <button class="btn w-full mt-2" data-variant="outline" data-size="sm" data-auto>Walk through it for me</button>
         </section>
       </div>
     </div>
@@ -32,7 +34,9 @@ export function mountHud({ onWalkClick } = {}) {
   wrap.appendChild(root);
 
   els = {
-    room:      root.querySelector('.hud-roomlabel'),
+    room:      root.querySelector('[data-room]'),
+    noise:     root.querySelector('[data-noise]'),
+    auto:      root.querySelector('.hud-auto'),
     prompt:    root.querySelector('.hud-prompt'),
     promptKey: root.querySelector('.hud-prompt-key'),
     promptSub: root.querySelector('.hud-prompt-sub'),
@@ -43,6 +47,8 @@ export function mountHud({ onWalkClick } = {}) {
 
   const click = () => onWalkClick?.();
   root.querySelector('.hud-card .btn').addEventListener('click', click);
+  root.querySelector('[data-auto]').addEventListener('click', () => onAuto?.());
+  root.querySelector('[data-auto-stop]').addEventListener('click', () => onStop?.());
   els.card.addEventListener('click', e => { if (e.target === els.card) click(); });
   return hudApi();
 }
@@ -65,6 +71,19 @@ export function setPrompt(text, sub) {
 
 export function setRoom(text) {
   if (els) els.room.textContent = text;
+}
+
+// Status line of the auto walker, or null to hide it.
+export function setAutoBar(text) {
+  if (!els) return;
+  els.auto.hidden = text === null;
+  if (text !== null) els.auto.querySelector('[data-auto-text]').textContent = text;
+}
+
+export function setNoise({ level, ok }) {
+  if (!els) return;
+  els.noise.textContent = `${level} dB(A)`;
+  els.noise.dataset.ok = ok ? 'yes' : 'no';
 }
 
 export function showInfo(html) {

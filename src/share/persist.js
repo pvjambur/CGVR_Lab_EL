@@ -31,6 +31,10 @@ export function initPersistence(getLayout) {
   });
 }
 
+export function saveNow(layout) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layout)); } catch { /* storage full or blocked */ }
+}
+
 export function loadSaved() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);

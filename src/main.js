@@ -10,26 +10,31 @@ import { syncSunPanel } from './ui/sun-panel.js';
 import { getAppearance, setAppearance, applyAppearance } from './ui/appearance.js';
 import { createRenderer, attachResize, startLoop, getStats } from './three/renderer.js';
 import { getMaterials } from './three/materials.js';
-import { loadCatalog, preloadTemplates, assetStatus } from './three/assets.js';
-import { createEnvironment, setSunTime } from './three/lights.js';
-import { buildHouse, disposeHouse, setRoofVisible } from './three/house-builder.js';
+import { loadCatalog, assetStatus } from './three/assets.js';
+import { createEnvironment, setSunTime, setGround } from './three/lights.js';
+import { planBounds } from './three/house-builder.js';
+import { createStack } from './three/storeys.js';
+import { floors, levelOf, storeyHeight, atLevel, quadOf } from './core/storeys.js';
+import { specOf, lookups } from './core/maker.js';
+import { HOUSES, loadHouse, houseLink, warmHouse } from './houses.js';
+import { mountHousePicker } from './ui/house-picker.js';
+import { mountFloorBar } from './ui/floor-bar.js';
 import { addDecorations, removeDecorations } from './three/decorations.js';
-import { setDoorOpen } from './core/door-model.js';
 import { initPersistence, loadSaved, downloadJson, openJsonFile } from './share/persist.js';
 import { shareUrl } from './share/codec.js';
 import { mountSaveMenu } from './ui/save-menu.js';
 import { mountDemoMode } from './ui/demo-mode.js';
 import { exportLayoutGLB } from './ar/export.js';
-import { buildFurniture, tickFurniture, disposeFurniture } from './three/furniture.js';
 import { applyView, listViews } from './three/views.js';
 import { enter as enterDesign, exit as exitDesign, update as updateDesign, getControls, select as designSelect, refresh as refreshDesign } from './modes/design-mode.js';
-import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove, grab as walkGrab, drop as walkDrop, getWalkCapsule, notifyDoorOctreeDirty, refresh as refreshWalk } from './modes/walk-mode.js';
+import { enter as enterWalk, exit as exitWalk, update as updateWalk, teleport as walkTeleport, pos as walkPos, simulateMove as walkMove, face as walkFace, grab as walkGrab, drop as walkDrop, getWalkCapsule, notifyDoorOctreeDirty, refresh as refreshWalk } from './modes/walk-mode.js';
 import { enter as enterAr, exit as exitAr } from './modes/ar-mode.js';
 import { mountPlanEditor, unmountPlanEditor, planCommands } from './plan/plan-editor.js';
 import { installDebugApi } from './debug/debug-api.js';
 import { mountAssistant } from './ui/ai-panel.js';
 import { applyOps } from './core/ops.js';
-import { PRIM_CATALOG } from './three/furniture.js';
+import { createAppActions } from './ai/app-actions.js';
+import { saveBlueprint, saveDxf, saveDxf3d } from './export/download.js';
 
 // ── 1. Parse params ──────────────────────────────────────────────────────────
 const startMode = params.mode || 'design';
@@ -51,15 +56,17 @@ attachResize(viewportWrap, camera); // size by the wrap so hiding the canvas in 
 
 // ── 4. Shared materials + environment ────────────────────────────────────────
 const materials = getMaterials(renderer);
-createEnvironment(scene);
+createEnvironment(scene, renderer);
 
 // ── 5. Load catalog ──────────────────────────────────────────────────────────
 const catalog = await loadCatalog('/models/');
+const { sizeOf } = lookups(catalog);
 
 // ── 6. Load initial layout ───────────────────────────────────────────────────
 async function fetchLayoutSource(which) {
   if (which === 'empty') return createEmptyLayout();
-  if (which === 'sample') return (await fetch('/samples/2bhk.json')).json();
+  if (which === 'sample') return loadHouse('2bhk');
+  if (HOUSES.some(h => h.id === which)) return loadHouse(which);
   return null; // 'saved' handled below
 }
 
@@ -75,67 +82,37 @@ if (params.layout) {
   if (v.errors.length) console.warn('PlanWalk: layout errors', v.errors);
 }
 setLayout(rawLayout, { record: false });
+await warmHouse(rawLayout.name);
 
 // ── 7. Build scene ───────────────────────────────────────────────────────────
 let house = null;
 let furniture = null;
 let _decorGroup = null;
-let _builtKeys = { house: null, furn: null };
 
-// Split the layout into the part that shapes the house and the furniture list, so an
-// edit only rebuilds what it touched (moving a chair never rebuilds walls and roof).
-function layoutKeys(layout) {
-  const { furniture: furn, plan, name, ...rest } = layout;
-  return { house: JSON.stringify(rest), furn: JSON.stringify(furn) };
+const stack = createStack(scene, materials);
+const poolQuads = l => floors(l)[0].furniture.map(f => ({ f, s: specOf(f.type) })).filter(q => q.s?.kind === 'pool').map(({ f, s }) => quadOf(f, [s.w - 0.9, 0, s.d - 0.9]));
+let _decorKey = '';
+
+// Point the app at the active floor and line the garden up with it.
+function useActive(layout) {
+  ({ house, furniture } = stack.active);
+  const y = -levelOf(layout) * storeyHeight(layout); setGround(y, poolQuads(layout));
+  if (_decorGroup) _decorGroup.position.y = y;
 }
 
 async function buildScene(layout, { force = false } = {}) {
-  const keys = layoutKeys(layout);
-  const doHouse = force || !house || keys.house !== _builtKeys.house;
-  const doFurn = force || !furniture || keys.furn !== _builtKeys.furn;
-  if (!doHouse && !doFurn) return false;
-
-  const needed = [...new Set([
-    ...layout.furniture.filter(f => !f.type.startsWith('prim_')).map(f => f.type),
-    'door_interior', 'door_main', 'ceiling_light',
-  ])];
-  // Load first, swap after: the old scene stays on screen until the new one is ready.
-  const templates = await preloadTemplates(needed);
-  const nextFurn = doFurn ? await buildFurniture(layout) : null;
-
-  if (doHouse) {
-    const savedOpenDoors = new Set();
-    if (house) {
-      house.doors.forEach((d, id) => { if (d.open) savedOpenDoors.add(id); });
-      scene.remove(house.group); disposeHouse(house);
-    }
-    house = buildHouse(layout, materials, templates);
-    for (const id of savedOpenDoors) {
-      const d = house.doors.get(id);
-      if (d) { d.open = true; setDoorOpen(d, 1); }
-    }
-    scene.add(house.group);
-    if (_decorGroup) removeDecorations(scene, _decorGroup);
-    _decorGroup = addDecorations(scene, house.bounds, layout);
+  const changed = await stack.build(layout, force); if (!changed) return false;
+  useActive(layout);
+  const base = atLevel(layout, 0), key = JSON.stringify([base.walls, base.openings, base.site, poolQuads(layout)]);
+  if (key !== _decorKey) {
+    _decorKey = key; if (_decorGroup) removeDecorations(scene, _decorGroup);
+    _decorGroup = addDecorations(scene, planBounds(base), base);
   }
-  if (nextFurn) {
-    // Keep lamp/TV/fan states that were toggled live but never stored.
-    if (furniture) {
-      for (const [id, rec] of furniture.items) {
-        const n = nextFurn.items.get(id);
-        if (n && rec.on !== n.on && n.type === rec.type) n.setOn?.(rec.on);
-      }
-      scene.remove(furniture.group); disposeFurniture(furniture);
-    }
-    furniture = nextFurn;
-    scene.add(furniture.group);
-  }
-  _builtKeys = keys;
-  setRoofVisible(house, _roofShown);
+  _decorGroup.position.y = -levelOf(layout) * storeyHeight(layout);
   return true;
 }
 
-let _roofShown = true;
+let _roofShown = true, floorBar = null;
 await buildScene(getLayout());
 
 // ── 8. Modes ──────────────────────────────────────────────────────────────────
@@ -164,7 +141,22 @@ function restoreDesignCamera(c) {
   if (ctl) { ctl.target.copy(c.target); ctl.update(); }
 }
 
+// Another floor becomes the active one. Everything is already in the scene, so the swap
+// happens at once and the walker never waits on the stairs.
+function switchLevel(level) {
+  const next = atLevel(getLayout(), level); if (next === getLayout()) return false;
+  setLayout(next, { record: false, reason: 'level' }); return true;
+}
+function syncLevel() {
+  const l = getLayout(); if (_rebuildRunning || !stack.fresh(l)) { scheduleRebuild(); return; }
+  stack.arrange(l); useActive(l); applySun(_sunTime);
+  if (_currentMode === 'design') { refreshDesign({ house, furniture }); updateStatusBar(); }
+  if (_currentMode === 'walk') refreshWalk({ house, furniture });
+}
+
 async function enterMode(mode) {
+  if (mode === 'walk') { setRoof(true); }
+  if (mode !== 'design') actions.endPerson();
   if (_currentMode === 'design') {
     const ctl = getControls();
     if (ctl) _designCam = { pos: camera.position.clone(), target: ctl.target.clone(), fov: camera.fov };
@@ -174,7 +166,7 @@ async function enterMode(mode) {
   if (_currentMode === 'plan') unmountPlanEditor();
   if (_currentMode === 'ar') exitAr();
   _currentMode = mode;
-  setActiveTab(mode);
+  setActiveTab(mode); setTimeout(() => floorBar?.sync());
 
   if (mode !== 'design' && mode !== 'walk' && _needsRebuild) { /* rebuild deferred until a 3D mode */ }
 
@@ -182,8 +174,8 @@ async function enterMode(mode) {
     if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
     canvas.style.display = '';
     enterDesign({ camera, canvas, scene, materials, layout: getLayout, house, furniture, catalog,
-      getScene: () => ({ house, furniture }), setRoofShown: (v) => { _roofShown = v; setRoofVisible(house, v); },
-      runOps: (ops, reason) => runOps(ops, reason) });
+      getScene: () => ({ house, furniture }), setRoofShown: v => setRoof(v),
+      runOps: (ops, reason) => runOps(ops, reason), noiseState: () => actions.openNow(), onPerson: () => showPerson() });
     // Coming back to Design keeps the camera where the user left it.
     if (_designCam) restoreDesignCamera(_designCam);
     else applyView(_lastView, camera, getControls(), getLayout(), { animate: false });
@@ -191,7 +183,8 @@ async function enterMode(mode) {
   } else if (mode === 'walk') {
     if (_needsRebuild) { await buildScene(getLayout()); _needsRebuild = false; }
     canvas.style.display = '';
-    enterWalk({ camera, canvas, scene, materials, house, furniture, layout: getLayout, getTime: () => _sunTime });
+    enterWalk({ camera, canvas, scene, materials, house, furniture, layout: getLayout, getTime: () => _sunTime,
+      noiseAt: (x, y) => actions.noiseAt(x, y), onAuto: async () => (await actions.walker()).tour(), switchLevel });
   } else if (mode === 'plan') {
     canvas.style.display = 'none';
     mountPlanEditor(viewportWrap, { onChange: () => { _needsRebuild = true; }, catalog });
@@ -203,9 +196,34 @@ async function enterMode(mode) {
       house,
       furniture,
       catalog,
-      shareUrl: () => shareUrl(getLayout(), catalog.items, location.origin),
+      shareUrl: () => houseLink(getLayout(), location.origin, catalog.items) || shareUrl(getLayout(), catalog.items, location.origin),
+      save: what => saveDrawing(what),
     });
   }
+}
+
+// ── 8a. Live actions for the assistant, the voice control and the auto walker ─────
+let assistant = null;
+const saveCtx = { sizeOf };
+function setRoof(v) { _roofShown = v; stack.roof(v); floorBar?.sync(); }
+function saveDrawing(what) {
+  try {
+    if (what === 'dxf') saveDxf(getLayout(), saveCtx);
+    else if (what === 'dxf3d') saveDxf3d(getLayout(), house, furniture);
+    else saveBlueprint(getLayout(), saveCtx);
+    showToast(what === 'blueprint' || !what ? 'Blueprint saved' : 'CAD drawing saved');
+  } catch (e) { showToast('Could not save the drawing: ' + e.message); }
+}
+const actions = createAppActions({
+  scene, scene3d: () => ({ house, furniture }), layout: getLayout, mode: () => _currentMode, catalog,
+  setMode: m => enterMode(m), setRoof, roofShown: () => _roofShown, setTime: t => applySun(t), download: saveDrawing,
+  setView: async v => { if (_currentMode !== 'design') await enterMode('design'); applyView(v, camera, getControls(), getLayout(), { animate: true }); _lastView = v; },
+  house: id => loadNew(id), level: k => { if (_currentMode === 'design') setRoof(false); switchLevel(k); },
+  say: (t, speak) => assistant?.say(t, speak),
+});
+function showPerson() {
+  const on = actions.togglePerson();
+  showToast(on ? 'A person is walking through the house. Press the button again to stop.' : 'Person removed');
 }
 
 await enterMode(startMode);
@@ -233,7 +251,8 @@ installDebugApi({
   notifyDoorOctreeDirty,
   load: async (nameOrObject) => {
     let layout;
-    if (nameOrObject === 'sample') layout = await (await fetch('/samples/2bhk.json')).json();
+    if (nameOrObject === 'sample') layout = await loadHouse('2bhk');
+    else if (HOUSES.some(h => h.id === nameOrObject)) layout = await loadHouse(nameOrObject);
     else if (nameOrObject === 'empty') layout = createEmptyLayout();
     else if (nameOrObject && typeof nameOrObject === 'object') layout = nameOrObject;
     else return { ok: false, errors: [`Unknown layout name: ${nameOrObject}`] };
@@ -254,6 +273,7 @@ installDebugApi({
     teleport: (x, y, yawDeg = 0, pitchDeg = 0) => walkTeleport(x, y, yawDeg, pitchDeg),
     pos: () => walkPos(),
     move: async (f, r, seconds) => walkMove(f, r, seconds),
+    face: yawDeg => walkFace(yawDeg),
     grab: (id) => walkGrab(id),
     drop: () => walkDrop(),
   },
@@ -265,16 +285,14 @@ installDebugApi({
   toggleRoof: (visible) => {
     if (!house) return;
     const v = visible !== undefined ? visible : !_roofShown;
-    _roofShown = v;
-    setRoofVisible(house, v);
+    setRoof(v);
     return v;
   },
 });
 
 // ── 9a. Edit engine + assistant ──────────────────────────────────────────────
-const _sizes = new Map([...catalog.items.map(i => [i.type, i.size]), ...Object.values(PRIM_CATALOG).map(p => [p.type, p.size])]);
-const opsCtx = { catalog, sizeOf: (t) => _sizes.get(t) };
-const assistant = mountAssistant(opsCtx);
+const opsCtx = { catalog, sizeOf };
+assistant = mountAssistant({ ...opsCtx, app: actions });
 // One entry point for structural edits from the inspector panels.
 function runOps(ops, reason = 'edit') {
   const r = applyOps(getLayout(), ops, opsCtx);
@@ -286,9 +304,10 @@ window.__app.ops = (ops) => { const r = runOps(ops, 'ops'); return { ok: r.ok, e
 window.__app.ask = (text) => assistant.send(text);
 window.__app.scan = (file) => assistant.scanFile(file);
 window.__app.runOps = runOps;
+window.__app.actions = actions;
 
 // ── 9b. Persistence + Save menu ───────────────────────────────────────────────
-window.__app.shareUrl = () => shareUrl(getLayout(), catalog.items, location.origin);
+window.__app.shareUrl = () => houseLink(getLayout(), location.origin, catalog.items) || shareUrl(getLayout(), catalog.items, location.origin);
 initPersistence(getLayout);
 if (params.demo) mountDemoMode();
 async function downloadGlb(scale) {
@@ -305,6 +324,11 @@ async function downloadGlb(scale) {
   }
 }
 
+const loadNew = async (id) => { setLayout(await loadHouse(id), { record: true, reason: 'load' }); setRoof(true); };
+mountHousePicker({ current: () => getLayout()?.name, onPick: loadNew });
+floorBar = mountFloorBar({ layout: getLayout, mode: () => _currentMode, whole: () => _roofShown,
+  onWhole: () => setRoof(true), onFloor: k => { if (_currentMode === 'design') setRoof(false); switchLevel(k); }, onAdd: () => { const r = runOps([{ op: 'addStorey' }], 'storey'); if (r.ok) showToast('Floor added, with stairs from the floor below'); }, onRemove: () => runOps([{ op: 'removeStorey' }], 'storey') });
+
 mountSaveMenu({
   getLayout,
   onLoad: async (layout) => {
@@ -313,11 +337,13 @@ mountSaveMenu({
     setLayout(layout, { record: true, reason: 'load' });
   },
   onReset: async () => {
-    const layout = await (await fetch('/samples/2bhk.json')).json();
-    setLayout(layout, { record: true, reason: 'load' });
+    setLayout(await loadHouse('2bhk'), { record: true, reason: 'load' });
   },
   onGlbTabletop: () => downloadGlb(0.05),
   onGlbLifeSize: () => downloadGlb(1),
+  onBlueprint: () => saveDrawing('blueprint'),
+  onDxf: () => saveDrawing('dxf'),
+  onDxf3d: () => saveDrawing('dxf3d'),
 });
 
 // ── 10. layout:changed ─────────────────────────────────────────────────────────
@@ -333,6 +359,8 @@ on('layout:changed', ({ reason }) => {
   if (reason === '' || reason === undefined) return; // live edits already shown in the scene
   // A different house may have another size and origin: frame it instead of keeping the old camera.
   if (FRESH_REASONS.has(reason)) { _reframe = true; _designCam = null; _lastView = 'iso'; }
+  floorBar?.sync();
+  if (reason === 'level' && _currentMode !== 'plan') { syncLevel(); return; }
   if (_currentMode === 'plan') { _needsRebuild = true; return; } // the plan editor redraws itself
   scheduleRebuild();
 });
@@ -356,6 +384,7 @@ async function scheduleRebuild() {
         if (_currentMode === 'design') refreshDesign({ house, furniture });
         if (_currentMode === 'design' && _reframe) { applyView('iso', camera, getControls(), getLayout(), { animate: true }); _reframe = false; }
         if (_currentMode === 'walk') refreshWalk({ house, furniture });
+        actions.refresh();
       }
       if (_currentMode === 'design') updateStatusBar();
     } while (_rebuildAgain);
@@ -380,11 +409,14 @@ let frameCount = 0;
 startLoop((dt) => {
   if (_currentMode === 'design') {
     updateDesign(dt);
-    tickFurniture(furniture.items, dt);
+    actions.update(dt);
+    stack.tick(dt);
+    _decorGroup?.userData.tick?.(dt);
     renderer.render(scene, camera);
   } else if (_currentMode === 'walk') {
     updateWalk(dt);
-    tickFurniture(furniture.items, dt);
+    stack.tick(dt);
+    _decorGroup?.userData.tick?.(dt);
     renderer.render(scene, camera);
   }
   if (firstFrame) { firstFrame = false; window.__app.ready = true; }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { instantiate, entryFor } from './assets.js';
-import { primitiveMaterial } from './materials.js';
+import { isMade, madeInfo } from '../core/maker.js';
+import { buildMade } from './made.js';
+import { primitiveMaterial, applyItemFinish } from './materials.js';
 
 export const PRIM_CATALOG = {
   prim_cube:     { type: 'prim_cube',     label: 'Cube',     size: [0.5, 0.5, 0.5], mount: 'floor', parts: [], category: 'Primitives' },
@@ -48,7 +50,7 @@ function setLampOn(record, on) {
 // Recolour the item's main material: the one covering the most triangles (the fabric
 // of a sofa, the body of a fridge), so trims, metal and glass keep their own colours.
 // Materials here are already per-item clones, so this never leaks to other items.
-export function applyItemColor(object, color) {
+export function applyItemColor(object, color, finish) {
   const area = new Map();
   object.traverse(o => {
     if (!o.isMesh) return;
@@ -60,7 +62,9 @@ export function applyItemColor(object, color) {
   });
   let best = null, n = -1;
   for (const [m, t] of area) if (t > n) { best = m; n = t; }
-  if (best) best.color = new THREE.Color(color);
+  if (!best) return;
+  if (finish) applyItemFinish(best, finish, !!color);
+  if (color) best.color = new THREE.Color(color);
 }
 
 // Tag every mesh in the item so the interaction raycast can identify it.
@@ -96,13 +100,15 @@ async function buildItem(entry) {
     object.rotation.order = 'YXZ';
     object.userData = { id: entry.id, type: entry.type, size: cat.size, catalog: cat };
     object.add(mesh);
+  } else if (isMade(entry.type)) {
+    object = buildMade(entry.type, entry.id); cat = madeInfo(entry.type);
   } else {
     object = await instantiate(entry);
     cat = entryFor(entry.type) || {};
   }
 
   applyEntryTransform(object, entry);
-  if (entry.color) applyItemColor(object, entry.color);
+  if (entry.color || entry.finish) applyItemColor(object, entry.color, entry.finish);
   const record = { id: entry.id, type: entry.type, object, catalog: cat, spin: !!cat.spin, screen: !!cat.screen, on: false };
 
   if (isPrim) {
@@ -150,6 +156,6 @@ export function disposeFurniture(result) {
   result.group.traverse(o => {
     if (!o.isMesh) return;
     o.geometry?.userData?.owned && o.geometry.dispose();
-    for (const m of [].concat(o.material)) m?.dispose?.();
+    for (const m of [].concat(o.material)) if (!m?.userData?.shared) m?.dispose?.();
   });
 }

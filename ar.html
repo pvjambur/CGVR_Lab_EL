@@ -37,8 +37,9 @@
     #scale-toggle button:last-child { border-right: none; }
     #scale-toggle button.active { background: var(--accent, #c25a34); color: var(--accent-ink, #fff); }
     /* Model controls live inside model-viewer, so they stay on screen during the AR session. */
-    .mv-tools { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 10; }
-    .mv-tools button { background: rgba(18,21,27,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .mv-tools { position: absolute; top: 10px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; z-index: 10; pointer-events: none; }
+    .mv-tools button { pointer-events: auto; }
+    .mv-tools button { background: rgba(18,21,27,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
     .mv-tools button[hidden] { display: none; }
     body.in-ar .mv-tools { top: 24px; }
     /* Tap targets on doors and cupboards; model-viewer keeps them on the model, also in WebXR AR. */
@@ -49,6 +50,19 @@
     model-viewer.hide-tags .hotspot { display: none; }
     /* Zoomed out, labels shrink to dots so they do not pile up; zoom in to read them. */
     model-viewer.far .hotspot { width: 14px; height: 14px; padding: 0; font-size: 0; }
+    .hotspot.away { visibility: hidden; }
+    .hotspot.is-glow { background: rgba(250,214,140,0.95); }
+    #ar-caption { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); width: max-content; max-width: min(88%, 420px); background: rgba(18,21,27,0.82); color: #fff; border-radius: 6px; padding: 9px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.4; pointer-events: none; z-index: 9; }
+    #ar-caption[hidden], #ar-inside[hidden] { display: none; }
+    #ar-caption span { color: rgba(255,255,255,0.78); font-size: 12px; }
+    #ar-inside { display: flex; flex-direction: column; gap: 6px; }
+    #ar-inside > span { font-weight: 600; }
+    #ar-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
+    #ar-rooms button { background: none; border: 1px solid var(--line, #d6d0c6); border-radius: 999px; padding: 6px 12px; font: inherit; color: inherit; cursor: pointer; }
+    #ar-rooms button.active { background: var(--accent, #c25a34); border-color: transparent; color: var(--accent-ink, #fff); }
+    body.embed #ar-header, body.embed #ar-help-text { display: none; }
+    body.embed model-viewer { height: calc(100vh - 150px); min-height: 260px; }
+    body.embed button[slot="ar-button"] { display: none; }
     #ar-status-line { font-size: 12px; color: var(--ink-2, #5d6168); min-height: 16px; margin: 0; }
     #ar-help-text { font-size: 12px; color: var(--ink-2, #5d6168); line-height: 1.6; margin: 0; }
     #ar-error { margin: 24px 16px; padding: 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--radius, 6px); color: #b91c1c; }
@@ -80,14 +94,18 @@
       camera-controls touch-action="none"
       environment-image="neutral" exposure="1" shadow-intensity="1" shadow-softness="0.8"
       interaction-prompt="none"
-      min-field-of-view="1deg" max-field-of-view="90deg" min-camera-orbit="auto auto 2%"
+      min-field-of-view="1deg" max-field-of-view="90deg" min-camera-orbit="auto auto 0.0001m" max-camera-orbit="Infinity 100deg 260%"
       alt="PlanWalk house model">
       <button slot="ar-button" id="arBtn">View in your space</button>
       <div class="mv-tools">
         <button id="btn-doors" type="button" hidden>Open doors</button>
         <button id="btn-roof" type="button" hidden>Lift roof</button>
+        <button id="btn-person" type="button" hidden>Walk in</button>
+        <button id="btn-garden" type="button" hidden>Hide garden</button>
         <button id="btn-tags" type="button" hidden>Hide labels</button>
+        <button id="btn-tour" type="button" hidden>Guided tour</button>
       </div>
+      <div id="ar-caption" hidden></div>
     </model-viewer>
 
     <div id="ar-controls">
@@ -97,6 +115,7 @@
         <button data-size-btn="l">Room 1:5</button>
         <button data-size-btn="life">Life size</button>
       </div>
+      <div id="ar-inside" hidden><span>Step inside</span><div id="ar-rooms"></div></div>
       <p id="ar-status-line">Loading model...</p>
       <p id="ar-help-text">Point at a table and move the phone slowly until the house appears. Drag to move it, pinch to resize, twist to rotate. Tap a door or a cupboard label to open it.</p>
     </div>

@@ -7,6 +7,11 @@ import { moveWall, moveWalls, moveOpening, fitOpenings, setWallHeight, wallLengt
 import { placeItem, furnishRoom } from './furnish.js';
 import { findPlacement, pointInPoly, polyBounds } from './placement.js';
 import { buildPlanFromRooms } from './plan-builder.js';
+import { WALL_FINISHES, ITEM_FINISHES, finishKey } from './finishes.js';
+import { siteOf } from './acoustics.js';
+import { namedColor } from './colors.js';
+import { MADE_OPS, syncStairs } from './ops-made.js';
+export { COLORS, namedColor } from './colors.js';
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const SIDES = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
@@ -24,8 +29,7 @@ function need(cond, msg) { if (!cond) throw new Error(msg); }
 
 function color(c) {
   need(typeof c === 'string', 'Colour missing');
-  const named = { white: '#f4f1ea', cream: '#efe6d2', beige: '#d9c7a7', grey: '#9a9a9a', gray: '#9a9a9a', black: '#2b2b2b', red: '#b03a2e', blue: '#3a6ea5', 'light blue': '#a9c8e8', navy: '#24395e', green: '#5b8c5a', 'sage': '#a3b18a', yellow: '#e8c547', orange: '#d9822b', brown: '#7a4e2d', pink: '#e7a3b5', purple: '#7d5ba6', teal: '#2f8f8a', terracotta: '#b84a1a' };
-  const v = named[c.toLowerCase()] || c;
+  const v = namedColor(c) || c;
   need(COLOR_RE.test(v), `Not a colour: ${c}`);
   return v.toLowerCase();
 }
@@ -59,8 +63,18 @@ const OPS = {
     const c = color(op.color);
     switch (op.target) {
       case 'wall': getWall(l, op.id).color = c; break;
-      case 'allWalls': l.style = { ...l.style, wallColor: c }; for (const w of l.walls) delete w.color; break;
-      case 'roomWalls': { const r = findRoom(l, op.id); need(r, `No room ${op.id}`); for (const w of roomWalls(l, r)) w.color = c; break; }
+      case 'allWalls':
+        l.style = { ...l.style, wallColor: c }; delete l.style.extColor;
+        for (const w of l.walls) delete w.color; for (const r of l.rooms) delete r.wallColor;
+        break;
+      case 'interior': l.style = { ...l.style, extColor: l.style?.extColor || l.style?.wallColor || '#e6dfd3', wallColor: c }; for (const r of l.rooms) delete r.wallColor; break;
+      case 'exterior': l.style = { ...l.style, extColor: c }; break;
+      case 'roomWalls': {
+        const r = findRoom(l, op.id); need(r, `No room ${op.id}`); r.wallColor = c;
+        // A colour set on one wall would hide the room colour, so clear it on this room's walls.
+        for (const w of roomWalls(l, r)) delete w.color;
+        break;
+      }
       case 'floor': { const r = findRoom(l, op.id); need(r, `No room ${op.id}`); r.floorColor = c; break; }
       case 'door': case 'window': getOpening(l, op.id).color = c; break;
       case 'allDoors': l.style = { ...l.style, doorColor: c }; break;
@@ -70,9 +84,37 @@ const OPS = {
       default: throw new Error(`Unknown colour target ${op.target}`);
     }
   },
+  // Material of a wall surface: plaster, brick, stone, concrete, woodPanel, tile, marble, metal, wallpaper.
+  setTexture(l, op) {
+    const t = finishKey(op.texture); need(t, `Wall finish must be one of ${Object.keys(WALL_FINISHES).join(', ')}`);
+    const c = op.color ? color(op.color) : null, drop = !c && WALL_FINISHES[t].natural;
+    const put = (o, tk, ck) => { o[tk] = t; if (c) o[ck] = c; else if (drop) delete o[ck]; };
+    l.style = { ...l.style };
+    switch (op.target || 'allWalls') {
+      case 'wall': put(getWall(l, op.id), 'texture', 'color'); break;
+      case 'roomWalls': { const r = findRoom(l, op.id); need(r, `No room ${op.id}`); put(r, 'wallTexture', 'wallColor'); for (const w of roomWalls(l, r)) { delete w.texture; delete w.color; } break; }
+      case 'exterior': put(l.style, 'extTexture', 'extColor'); if (drop && l.style.wallColor) l.style.extColor = '#ffffff'; break;
+      case 'interior': l.style.extTexture = l.style.extTexture || l.style.wallTexture || 'plaster'; put(l.style, 'wallTexture', 'wallColor'); for (const r of l.rooms) { delete r.wallTexture; delete r.wallColor; } break;
+      case 'allWalls':
+        put(l.style, 'wallTexture', 'wallColor'); delete l.style.extTexture; delete l.style.extColor;
+        for (const w of l.walls) { delete w.texture; delete w.color; } for (const r of l.rooms) { delete r.wallTexture; delete r.wallColor; }
+        break;
+      default: throw new Error(`Unknown wall target ${op.target}`);
+    }
+  },
+  // Surface of a furniture piece: real metal, fabric, glass and so on.
+  setFinish(l, op) { need(ITEM_FINISHES.includes(op.finish), `Furniture finish must be one of ${ITEM_FINISHES.join(', ')}`); const f = getFurn(l, op.id); f.finish = op.finish; if (op.color) f.color = color(op.color); else delete f.color; },
+  // Street and glazing for the noise simulation.
+  setSite(l, op) {
+    const s = siteOf(l);
+    for (const k of ['road', 'side', 'trees', 'glazing']) if (op[k]) s[k] = String(op[k]);
+    if (op.distance != null) s.distance = r3(Number(op.distance));
+    l.site = s;
+  },
   clearColor(l, op) {
     if (op.target === 'furniture') delete getFurn(l, op.id).color;
-    else if (op.target === 'wall') delete getWall(l, op.id).color;
+    else if (op.target === 'wall') { const w = getWall(l, op.id); delete w.color; delete w.texture; }
+    else if (op.target === 'roomWalls') { const r = findRoom(l, op.id); if (r) { delete r.wallColor; delete r.wallTexture; } }
     else if (op.target === 'floor') { const r = findRoom(l, op.id); if (r) delete r.floorColor; }
     else if (op.target === 'door' || op.target === 'window') delete getOpening(l, op.id).color;
   },
@@ -107,6 +149,7 @@ const OPS = {
     return id;
   },
   moveOpening(l, op) {
+    need(op.offset === undefined || op.offset >= 0, "offset is measured from the wall start and cannot be negative; use \"by\" for a relative move");
     const o = getOpening(l, op.id);
     const target = op.offset != null ? Number(op.offset) : o.offset + Number(op.by || 0);
     need(moveOpening(l, op.id, target), `Cannot move ${op.id} there`);
@@ -146,7 +189,12 @@ const OPS = {
     if (op.by) { f.x = r3(f.x + op.by[0]); f.y = r3(f.y + op.by[1]); }
     if (op.rotDeg != null) f.rot = [f.rot?.[0] || 0, Number(op.rotDeg), f.rot?.[2] || 0];
   },
-  removeFurniture(l, op) { getFurn(l, op.id); l.furniture = l.furniture.filter(f => f.id !== op.id); },
+  removeFurniture(l, op, ctx) {
+    const f = getFurn(l, op.id), size = ctx.sizeOf(f.type) || [0.4, 0.4, 0.4];
+    // Things standing on it (a TV on its unit, a lamp on a table) would be left in mid-air.
+    const rides = g => g.id !== f.id && g.elev > 0.2 && Math.abs(g.elev - (f.elev + size[1])) < 0.06 && Math.hypot(g.x - f.x, g.y - f.y) < Math.max(size[0], size[2]) / 2;
+    l.furniture = l.furniture.filter(g => g.id !== f.id && !rides(g));
+  },
   furnishRoom(l, op, ctx) { const r = findRoom(l, op.room); need(r, `No room ${op.room}`); return furnishRoom(l, r, ctx.sizeOf).placed.length; },
   clearRoom(l, op) {
     const r = findRoom(l, op.room); need(r, `No room ${op.room}`);
@@ -181,6 +229,7 @@ const OPS = {
   },
 };
 
+Object.assign(OPS, MADE_OPS);
 export const OP_NAMES = Object.keys(OPS);
 
 // Apply ops to a copy. Returns { ok, layout, errors, results }. Nothing is changed
@@ -194,6 +243,7 @@ export function applyOps(layout, ops, ctx) {
     try { results.push(fn(l, op, ctx) ?? null); }
     catch (e) { return { ok: false, errors: [`Step ${i + 1} (${op.op}): ${e.message}`] }; }
   }
+  syncStairs(l);
   const v = validateLayout(l, ctx.catalog);
   if (v.errors.length) return { ok: false, errors: v.errors };
   return { ok: true, layout: l, results, warnings: v.warnings };

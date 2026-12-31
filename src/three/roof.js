@@ -1,14 +1,11 @@
 // Roof that follows the real footprint of the plan, rebuilt with the house.
 // Styles: 'hip' (default), 'flat' (RCC slab with parapet), 'none'.
 import * as THREE from 'three';
+import { ROOF_STYLES, DEFAULT_ROOF, roofSettings } from '../core/roof-settings.js';
+import { roofMaterial } from './materials.js';
 import { footprintGrid, expandGrid, maximalRects, gridRects, boundaryEdges, isOrthogonal } from '../core/footprint.js';
 
-export const ROOF_STYLES = ['hip', 'flat', 'none'];
-export const DEFAULT_ROOF = { style: 'hip', color: '#b84a1a', pitchDeg: 26 };
-
-export function roofSettings(layout) {
-  return { ...DEFAULT_ROOF, ...(layout.roof || {}) };
-}
+export { ROOF_STYLES, DEFAULT_ROOF, roofSettings };
 
 function bboxGrid(layout) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -54,6 +51,16 @@ function trianglesToGeometry(tris, flip = false) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   geo.computeVertexNormals();
+  // Tiles run along the eave (u) and up the slope (v), in metres, on every face.
+  const n = geo.attributes.normal, uv = new Float32Array(tris.length * 6);
+  for (let i = 0; i < tris.length * 3; i++) {
+    const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), run = Math.hypot(nx, nz) || 1;
+    const ex = nz / run, ez = -nx / run;
+    const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
+    uv[i * 2] = x * ex + z * ez;
+    uv[i * 2 + 1] = y / Math.max(0.05, Math.sqrt(1 - ny * ny));
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return geo;
 }
 
@@ -68,7 +75,7 @@ function buildHip(layout, s, group, meshes) {
   const tris = [];
   for (const b of maximalRects(g)) tris.push(...hipFaces(b, H, k, ov));
   if (!tris.length) return;
-  const mat = new THREE.MeshStandardMaterial({ name: 'roof', color: new THREE.Color(s.color), roughness: 0.85 });
+  const mat = roofMaterial(s.color, false);
   const top = new THREE.Mesh(trianglesToGeometry(tris), mat);
   top.castShadow = top.receiveShadow = true;
   top.userData = { kind: 'roof' };
@@ -103,7 +110,7 @@ function buildFlat(layout, s, group, meshes) {
     geo.translate(cx, H + slabT + parH / 2, cz);
     geos.push(geo);
   }
-  const mat = new THREE.MeshStandardMaterial({ name: 'roof', color: new THREE.Color(s.color), roughness: 0.9 });
+  const mat = roofMaterial(s.color, true);
   for (const geo of geos) {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = m.receiveShadow = true;

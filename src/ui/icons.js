@@ -7,6 +7,8 @@ function svg(inner, w, h) {
 }
 
 const P = {
+  footprints:       `<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z" /><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z" /><path d="M16 17h4" /><path d="M4 13h4" />`,
+  mic:              `<path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" />`,
   house:            `<path d="M3 21V5a2 2 0 0 1 2-2h11l5 5v13"/><path d="M3 13h8"/><path d="M11 13V3"/>`,
   mousePointer2:    `<path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>`,
   sofa:             `<path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 13h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/>`,
@@ -67,3 +69,5 @@ export const Roofing16         = icon('roofing', 16, 16);
 export const TreeDeciduous16   = icon('treeDeciduous', 16, 16);
 export const Users16           = icon('users', 16, 16);
 export const Car16             = icon('car', 16, 16);
+export const Footprints16      = icon('footprints', 16, 16);
+export const Mic14             = icon('mic', 14, 14);

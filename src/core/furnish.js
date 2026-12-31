@@ -7,13 +7,14 @@ const r3 = v => Math.round(v * 1000) / 1000;
 
 // Pieces per room kind, most important first (later ones are skipped if no space).
 const KITS = [
+  // Wet rooms first: "Guest Bath" and "Master Bath" are not bedrooms.
+  [/bath|toilet|wc|powder/i, ['toilet', 'bathroom_sink']],
   [/master|bed ?room ?1|^bed ?room$|guest/i, ['bed_double', 'wardrobe', 'side_table', 'side_table', 'ceiling_fan']],
   [/bed|kid|child/i, ['bed_single', 'wardrobe', 'desk', 'side_table', 'ceiling_fan']],
   [/study|office/i, ['desk', 'side_table', 'plant', 'ceiling_fan']],
   [/living|hall|lounge|family|drawing/i, ['sofa', 'tv_unit', 'coffee_table@centre', 'armchair', 'rug@centre', 'plant', 'floor_lamp', 'ceiling_fan']],
   [/dining/i, ['dining_table@centre', 'plant', 'ceiling_fan']],
   [/kitchen/i, ['fridge', 'stove', 'kitchen_sink', 'kitchen_cabinet', 'kitchen_cabinet', 'washer']],
-  [/bath|toilet|wc|powder/i, ['toilet', 'bathroom_sink']],
   [/utility|laundry/i, ['washer']],
 ];
 

@@ -3,9 +3,13 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { loadCatalog, preloadTemplates } from '../three/assets.js';
+import { lookups } from '../core/maker.js';
+import { atLevel, floors, floorView, storeyHeight } from '../core/storeys.js';
+import { modelTypes } from '../three/storeys.js';
 import { getMaterials } from '../three/materials.js';
 import { buildHouse } from '../three/house-builder.js';
 import { buildFurniture } from '../three/furniture.js';
+import { addPerson, addGarden, viewpoints } from './extras.js';
 
 // Tag-based filter: objects to strip from the export group.
 // Ceiling meshes, PointLights, switch plates, ceiling fixtures, ceiling fans.
@@ -29,7 +33,13 @@ function tagMotion(house, furniture) {
     const label = /main/i.test(d.label || '') ? 'Main door' : 'Door';
     d.leaf.userData.anim = { kind: 'hinge', axis: 'y', base: 0, delta: d.openAngle, owner: d.id, label, door: true };
   }
+  for (const w of house.windows.values()) {
+    const x = w.inner.userData.baseX || (w.inner.userData.baseX = w.inner.position.x);
+    w.inner.userData.anim = { kind: 'slide', axis: 'x', base: x, delta: w.width / 2, owner: w.id, label: 'Window', door: false };
+  }
   for (const item of furniture.items.values()) {
+    const glow = item.screen ? 'metalDark' : item.catalog?.light ? 'lamp' : null;
+    if (glow) item.object.userData.glow = { id: item.id, mat: glow, label: item.screen ? 'TV' : 'Lamp', color: item.screen ? '#9fc4ff' : item.catalog.light.color };
     for (const p of item.catalog?.parts || []) {
       const m = p.motion; if (!m || m.kind === 'static') continue;
       const node = item.object.getObjectByName(p.name); if (!node) continue;
@@ -93,34 +103,45 @@ function hotspotsFor(owners) {
   return out;
 }
 
+// Lamps and screens get a named material of their own, so a tap on the phone can light them.
+function tagGlow(root) {
+  const out = [];
+  root.traverse(o => {
+    const g = o.userData.glow; if (!g) return; const box = new THREE.Box3(), c = new THREE.Vector3(); let on = false;
+    o.traverse(m => { if (!m.isMesh) return; const swap = q => { if (q.name !== g.mat) return q; const k = q.clone(); k.name = 'glow:' + g.id; on = k.emissive.r + k.emissive.g + k.emissive.b > 0; return k; }; m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material); });
+    out.push({ g, node: o, on, box, c });
+  });
+  return out;
+}
+
 export async function exportLayoutGLB(layout, opts = {}) {
   return (await exportLayoutAR(layout, opts)).blob;
 }
 
 // Returns { blob, hotspots }: hotspots are [{ id, label, door, position: [x, y, z] }]
 // in the exported model's coordinates, for model-viewer hotspot buttons.
-export async function exportLayoutAR(layout, { scale = 1, house = null, furniture = null, animate = true } = {}) {
-  let houseGroup, furnGroup;
+export async function exportLayoutAR(layout, { scale = 1, house = null, furniture = null, animate = true, person = true, garden = scale < 1 } = {}) {
+  let houseGroup, furnGroup, bounds;
+  const itemInfo = lookups(await loadCatalog('/models/')).info; layout = atLevel(layout, 0);
+  const all = floors(layout), rise = storeyHeight(layout), pool = layout.furniture.some(f => /^make:pool/.test(f.type));
 
-  if (house && furniture) {
+  if (house && furniture && all.length === 1 && !pool) {
     // Laptop path: clone from the live scene so module-level state in lights.js is not disturbed.
     tagMotion(house, furniture);
     houseGroup = house.group.clone(true);
     furnGroup  = furniture.group.clone(true);
+    bounds = house.bounds;
   } else {
     // AR-page path: build a fresh scene.
-    const catalog  = await loadCatalog('/models/');
     const materials = getMaterials(null); // null renderer — no anisotropy
-    const needed = [...new Set([
-      ...layout.furniture.filter(f => !f.type.startsWith('prim_')).map(f => f.type),
-      'door_interior', 'door_main', 'ceiling_light',
-    ])];
-    const templates = await preloadTemplates(needed);
-    const houseResult = buildHouse(layout, materials, templates);
-    const furnResult  = await buildFurniture(layout);
-    tagMotion(houseResult, furnResult);
-    houseGroup = houseResult.group;
-    furnGroup  = furnResult.group;
+    const templates = await preloadTemplates(modelTypes(layout));
+    houseGroup = new THREE.Group(); furnGroup = new THREE.Group();
+    for (const fl of all) {
+      const view = floorView(layout, fl.level), h = buildHouse(view, materials, templates, { register: false }), f = await buildFurniture(view);
+      tagMotion(h, f); h.group.position.y = f.group.position.y = fl.level * rise; houseGroup.add(h.group); furnGroup.add(f.group); bounds ||= h.bounds;
+    }
+    // The garden plate is thin, so the pool is modelled shallow.
+    furnGroup.traverse(o => { if (o.name === 'basin') o.scale.y = 0.2; });
   }
 
   // Combine into an inner group and strip unwanted objects.
@@ -128,11 +149,17 @@ export async function exportLayoutAR(layout, { scale = 1, house = null, furnitur
   inner.add(houseGroup);
   inner.add(furnGroup);
   for (const o of collectRemovable(inner)) o.parent?.remove(o);
+  const glows = animate ? tagGlow(inner) : [];
   const { clips, owners } = animate ? buildClips(inner) : { clips: [], owners: new Map() };
+
+  let walkDoor = null;
+  if (animate && garden) clips.push(addGarden(inner, layout, bounds));
+  if (animate && person) { const p = addPerson(inner, layout, itemInfo); if (p.clip) { clips.push(p.clip); walkDoor = p.door; } }
 
   // Centre: bbox centre → (0, 0, 0), floor → y = 0.
   inner.updateMatrixWorld(true);
-  const bbox = new THREE.Box3().setFromObject(inner);
+  // Measured on the house alone, so the person or birds never shift the placement.
+  const bbox = new THREE.Box3().setFromObject(houseGroup);
   if (bbox.isEmpty()) throw new Error('Export scene is empty');
   inner.position.set(
     -((bbox.min.x + bbox.max.x) / 2),
@@ -149,13 +176,16 @@ export async function exportLayoutAR(layout, { scale = 1, house = null, furnitur
   root.scale.setScalar(scale);
   root.updateMatrixWorld(true);
   const hotspots = hotspotsFor(owners);
+  for (const { g, node, on, box, c } of glows) { box.setFromObject(node).getCenter(c); hotspots.push({ id: g.id, label: g.label, glow: g.color, on, position: [c.x, c.y, c.z] }); }
+  const toModel = (x, y, z) => inner.localToWorld(new THREE.Vector3(x, y, z)).toArray();
+  const views = animate ? all.flatMap(f => viewpoints(atLevel(layout, f.level), itemInfo).map(v => ({ id: v.id, name: v.name, at: toModel(v.spot[0], f.level * rise + 1.55, v.spot[1]), floor: toModel(v.mid[0], f.level * rise + 0.3, v.mid[1]), yaw: v.yaw + root.rotation.y }))) : [];
 
   const exporter = new GLTFExporter();
   const buffer = await exporter.parseAsync(root, {
     binary: true,
     onlyVisible: true,
-    maxTextureSize: 1024,
+    maxTextureSize: 512,
     animations: clips,
   });
-  return { blob: new Blob([buffer], { type: 'model/gltf-binary' }), hotspots };
+  return { blob: new Blob([buffer], { type: 'model/gltf-binary' }), hotspots, views, walkDoor };
 }

@@ -1,4 +1,10 @@
-export const FLOOR_TYPES       = ['wood', 'tileLarge', 'tileSmall', 'tileMatte'];
+import { FINISH_KEYS, ITEM_FINISHES } from './finishes.js';
+import { TRAFFIC, GLAZING, TREE_BELT } from './acoustics.js';
+import { TINTS, GRILLES } from './glazing.js';
+import { isMade, specOf } from './maker.js';
+import { PARTS, floors, MAX_STOREYS } from './storeys.js';
+
+export const FLOOR_TYPES       = ['wood', 'tileLarge', 'tileSmall', 'tileMatte', 'marble', 'concrete', 'terracotta'];
 export const OPENING_KINDS     = ['door', 'window', 'opening'];
 export const PRIMITIVE_TYPES   = ['prim_cube', 'prim_sphere', 'prim_cylinder'];
 export const PRIMITIVE_MATERIALS = ['wood', 'marble', 'metal', 'glass', 'fabric', 'terracotta'];
@@ -19,7 +25,7 @@ export function createEmptyLayout() {
 
 export function nextId(l, prefix) {
   let max = 0;
-  for (const coll of [l.walls, l.openings, l.rooms, l.lights, l.furniture]) {
+  for (const coll of floors(l).flatMap(s => PARTS.map(k => s[k]))) {
     for (const item of coll) {
       if (item.id.startsWith(prefix)) {
         const n = parseInt(item.id.slice(prefix.length), 10);
@@ -54,11 +60,20 @@ function pointInPoly(px, py, poly) {
 export function validateLayout(l, catalog) {
   const errors = [], warnings = [];
 
+  // Every other floor is checked the same way as the active one.
+  if (l.storeys) {
+    if (l.storeys.length + 1 > MAX_STOREYS) errors.push(`At most ${MAX_STOREYS} floors`);
+    if (new Set(floors(l).map(s => s.level)).size !== l.storeys.length + 1) errors.push('Two floors share one level');
+    for (const s of l.storeys) {
+      if (PARTS.some(k => !Array.isArray(s[k]))) { errors.push(`Floor ${s.level} is incomplete`); return { ok: false, errors, warnings }; }
+      const v = validateLayout({ ...l, ...s, storeys: undefined }, catalog); errors.push(...v.errors.map(e => `Floor ${s.level}: ${e}`)); warnings.push(...v.warnings);
+    }
+  }
   if (l.version !== 1) errors.push('Layout version must be 1');
 
   // unique ids across all collections
   const seen = new Set();
-  for (const coll of [l.walls, l.openings, l.rooms, l.lights, l.furniture]) {
+  for (const coll of floors(l).flatMap(s => PARTS.map(k => s[k]))) {
     for (const x of coll) {
       if (seen.has(x.id)) errors.push(`Duplicate id ${x.id}`);
       seen.add(x.id);
@@ -90,6 +105,8 @@ export function validateLayout(l, catalog) {
       if (!openingsByWall.has(o.wall)) openingsByWall.set(o.wall, []);
       openingsByWall.get(o.wall).push(o);
     }
+    if (o.tint && !(o.tint in TINTS)) errors.push(`Window ${o.id} has unknown glass tint "${o.tint}"`);
+    if (o.grille && !(o.grille in GRILLES)) errors.push(`Window ${o.id} has unknown grille "${o.grille}"`);
     if (o.kind === 'door') {
       if (!o.hinge)
         errors.push(`Door ${o.id} missing hinge`);
@@ -142,9 +159,25 @@ export function validateLayout(l, catalog) {
       warnings.push(`Light ${lt.id} position is outside room ${lt.room}`);
   }
 
+  // finishes and street
+  const finish = (v, who) => { if (v && !FINISH_KEYS.includes(v)) errors.push(`${who} has unknown wall finish "${v}"`); };
+  for (const r of l.rooms) finish(r.wallTexture, `Room ${r.id}`);
+  for (const w of l.walls) finish(w.texture, `Wall ${w.id}`);
+  finish(l.style?.wallTexture, 'House'); finish(l.style?.extTexture, 'Outside');
+  if (l.style?.glassTint && !(l.style.glassTint in TINTS)) errors.push(`Unknown glass tint "${l.style.glassTint}"`);
+  if (l.site) {
+    const s = l.site;
+    if (s.road && !(s.road in TRAFFIC)) errors.push(`Unknown road type "${s.road}"`);
+    if (s.glazing && !(s.glazing in GLAZING)) errors.push(`Unknown glazing "${s.glazing}"`);
+    if (s.trees && !(s.trees in TREE_BELT)) errors.push(`Unknown tree setting "${s.trees}"`);
+    if (s.side && !['north', 'south', 'east', 'west'].includes(s.side)) errors.push(`Unknown road side "${s.side}"`);
+    if (s.distance != null && !(s.distance >= 3 && s.distance <= 60)) errors.push('Road distance must be 3 to 60 m');
+  }
+
   // furniture
   for (const f of l.furniture) {
-    if (!validTypes.has(f.type))
+    if (f.finish && !ITEM_FINISHES.includes(f.finish)) errors.push(`Furniture ${f.id} has unknown finish "${f.finish}"`);
+    if (isMade(f.type) ? !specOf(f.type) : !validTypes.has(f.type))
       errors.push(`Furniture ${f.id} has unknown type "${f.type}"`);
     if (f.scale) {
       for (const s of f.scale) {

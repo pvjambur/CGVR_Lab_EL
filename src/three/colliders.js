@@ -39,7 +39,10 @@ export function buildWorldOctree(house, furniture) {
 
   const g = new THREE.Group();
   for (const mesh of [...house.wallMeshes, ...house.doorFrames]) g.add(proxy(mesh));
-  for (const item of furniture.items.values()) if (collides(item)) g.add(boxFor(item));
+  for (const item of furniture.items.values()) {
+    if (!collides(item) || item.catalog.ground) continue; // stairs, pools and platforms are handled by groundAt
+    if (item.catalog.open) item.object.traverse(o => { if (o.isMesh) g.add(proxy(o)); }); else g.add(boxFor(item));
+  }
   g.updateMatrixWorld(true);
   return new Octree().fromGraphNode(g);
 }
@@ -121,7 +124,7 @@ export function buildObstacleObbs(layout, house, furniture, excludeId) {
   for (const [id, item] of furniture.items) {
     if (id === excludeId) continue;
     const c = item.catalog;
-    if (!c || c.mount !== 'floor' || c.noCollide) continue;
+    if (!c || c.mount !== 'floor' || c.noCollide || c.open) continue;
     obbs.push({ id: id + ' ' + (c.label || id), obb: obbFromObject(item.object, c.size) });
   }
 

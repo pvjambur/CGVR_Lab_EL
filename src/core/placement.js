@@ -4,6 +4,8 @@
 // the other furniture, the door swing zones and the room outline. The first candidate
 // that passes, in order of preference, wins. Pure maths, no three.
 
+import { holesAt } from './storeys.js';
+
 const STEP = 0.1;
 
 export function polyBounds(poly) {
@@ -118,7 +120,7 @@ function roomEdges(layout, room) {
 export function makeChecker(layout, room, H, sizeOf, ignoreId) {
   const others = layout.furniture
     .filter(f => f.id !== ignoreId && (f.elev ?? 0) < 0.3 && sizeOf(f.type)?.[1] > 0.05)
-    .map(f => rectCorners(entryRect(f, sizeOf(f.type))));
+    .map(f => rectCorners(entryRect(f, sizeOf(f.type)))).concat(holesAt(layout));
   const zones = doorZones(layout);
   const wins = windowSpans(layout);
   return (rect) => {

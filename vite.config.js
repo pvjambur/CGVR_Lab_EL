@@ -14,7 +14,7 @@ const pwa = VitePWA({
     theme_color: '#12151b',
     background_color: '#f6f3ee',
     display: 'standalone',
-    start_url: '/',
+    start_url: '/?app',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -22,7 +22,7 @@ const pwa = VitePWA({
     ],
   },
   workbox: {
-    globPatterns: ['**/*.{js,css,html,png,json,webmanifest,glb}'],
+    globPatterns: ['**/*.{js,css,html,png,json,webmanifest,glb,woff2}'],
     maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
     navigateFallbackDenylist: [/^\/ar\.html/],
   },
