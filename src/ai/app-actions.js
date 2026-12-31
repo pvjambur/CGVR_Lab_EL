@@ -48,7 +48,7 @@ export function createAppActions(deps) {
     parts: (id, open) => { const it = S().furniture.items.get(id); for (const p of it?.catalog?.parts || []) animatePart(id, p.name, open, S().furniture, doorCbs); },
     lights: (room, on) => { for (const lt of L().lights) if (!room || lt.room === room.id) { lt.on = on; setLightOn(lt.id, on); } },
     item: (id, on) => S().furniture.items.get(id)?.setOn?.(on),
-    roof: on => { roofBefore = on; deps.setRoof(on); }, time: deps.setTime, view: deps.setView, undo, redo, house: deps.house, level: deps.level, download: deps.download,
+    roof: on => { roofBefore = on; deps.setRoof(on); }, time: deps.setTime, view: deps.setView, undo, redo, house: deps.house, level: deps.level, download: deps.download, structure: deps.structure,
     noise(room) {
       const rows = room ? [roomNoise(L(), room, openNow())] : houseNoise(L(), openNow()).sort((a, b) => b.level - a.level), r = rows[0]; if (!r) return '';
       return `${room ? 'The' : 'The loudest room is the'} ${r.name}${room ? ' is' : ''} at about ${r.level} dB(A)${room ? '' : ''}. The aim is ${r.target} or less${r.ok ? ', so it is quiet enough.' : '. Close the windows or use better glazing.'}`;

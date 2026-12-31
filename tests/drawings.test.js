@@ -38,8 +38,8 @@ describe('drawings', () => {
   it('hides dimensions on request', () => expect(planDrawing(l, { sizeOf, dims: false }).some(p => p.layer === 'DIMENSIONS')).toBe(false));
 });
 
-it('blueprint is a valid three-page PDF', () => {
-  const s = blueprintPdf(l, { sizeOf, date: new Date('2026-12-31') }); expect(s.match(/\/Type \/Page /g)).toHaveLength(3); expect([...s].every(c => c.charCodeAt(0) < 256)).toBe(true);
+it('blueprint is a valid five-page PDF', () => {
+  const s = blueprintPdf(l, { sizeOf, date: new Date('2026-12-31') }); expect(s.match(/\/Type \/Page /g)).toHaveLength(5); expect([...s].every(c => c.charCodeAt(0) < 256)).toBe(true);
   const at = Number(/startxref\n(\d+)/.exec(s)[1]); expect(s.slice(at, at + 4)).toBe('xref');
   [...s.slice(at).matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, i) => expect(s.slice(+m[1]).startsWith(`${i + 1} 0 obj`)).toBe(true));
 });

@@ -3,9 +3,9 @@
 export const ACTIONS_DOC = `actions, for anything that does not change the design:
 goto {room:id, or null for outside}; tour {} walk every room; person {} a 3D person walks through; turn {deg:90 left, -90 right}; forward {m}; stop {}
 doors {ids?, open}; windows {room?, open}; parts {ids, open} fridge, wardrobe, drawer, lid; lights {room?, on}; items {ids, on} TV, lamps, fans
-roof {on:false lifts it}; house {id:2bhk|duplex|villa}; level {level:0 ground,1,2}; climb {up}; time {hhmm:"18:00"}; view {view:iso|top|front}; undo {}; noise {room}; download {what:blueprint|dxf}`;
+roof {on:false lifts it}; house {id:2bhk|duplex|villa}; level {level:0 ground,1,2}; climb {up}; time {hhmm:"18:00"}; view {view:iso|top|front}; undo {}; noise {room}; download {what:blueprint|dxf}; structure {} opens the stress, bending and earthquake graphs`;
 
-const KNOWN = new Set(['goto', 'tour', 'person', 'turn', 'forward', 'stop', 'speed', 'doors', 'windows', 'parts', 'lights', 'items', 'roof', 'time', 'view', 'undo', 'redo', 'noise', 'download', 'house', 'level', 'climb']);
+const KNOWN = new Set(['goto', 'tour', 'person', 'turn', 'forward', 'stop', 'speed', 'doors', 'windows', 'parts', 'lights', 'items', 'roof', 'time', 'view', 'undo', 'redo', 'noise', 'download', 'house', 'level', 'climb', 'structure']);
 export const cleanActions = list => (Array.isArray(list) ? list.filter(a => a && KNOWN.has(a.do)) : []);
 
 // Runs actions in order. Returns text to add to the reply, if an action produced any.
@@ -35,6 +35,7 @@ export async function runActions(list, app) {
       case 'undo': app.undo(); break;
       case 'redo': app.redo(); break;
       case 'download': app.download(a.what); break;
+      case 'structure': app.structure(); break;
       case 'noise': said.push(app.noise(room)); break;
       default: break;
     }

@@ -254,3 +254,28 @@
   padding: 8px 10px 8px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: color-mix(in oklab, var(--card) 92%, transparent); color: var(--foreground); font-size: 13px; pointer-events: auto;
 }
 .hud-auto[hidden] { display: none; }
+
+/* Structure check graphs */
+.pw-struct { --s1: #257de0; --s2: #f47230; --s3: #00a083; --b0: #b5d2f6; --b1: #78adee; --b2: #257de0; --b3: #11458a; width: min(1100px, 94vw); max-width: none !important; max-height: 90vh; overflow-y: auto; }
+.dark .pw-struct { --s1: #338ced; --s2: #e76624; --s3: #00a888; --b0: #2b4c75; --b1: #3c70b3; --b2: #64a0e8; --b3: #c2dafa; }
+.pw-struct-top { display: grid; grid-template-columns: minmax(250px, 340px) 1fr; gap: 24px; }
+.pw-struct .plans { display: flex; flex-wrap: wrap; gap: 8px 20px; align-content: flex-start; }
+.pw-struct .plans figure { width: 230px; }
+.pw-struct .plans line { stroke-linecap: square; }
+.pw-struct .key { width: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted-foreground); }
+.pw-struct .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pw-struct .b0 { stroke: var(--b0); } .pw-struct .b1 { stroke: var(--b1); } .pw-struct .b2 { stroke: var(--b2); } .pw-struct .b3 { stroke: var(--b3); } .pw-struct .b4 { stroke: var(--bad); }
+.pw-struct .k0 { background: var(--b0); } .pw-struct .k1 { background: var(--b1); } .pw-struct .k2 { background: var(--b2); } .pw-struct .k3 { background: var(--b3); } .pw-struct .k4 { background: var(--bad); }
+.pw-struct .grid-s, .pw-struct .grid-d { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 22px; }
+.pw-struct figcaption { font-size: 12px; min-height: 34px; } .pw-struct .plans figcaption { min-height: 0; }
+.pw-struct figcaption b { display: block; font-weight: 600; } .pw-struct figcaption span { color: var(--muted-foreground); font-size: 11px; }
+.pw-struct svg { display: block; width: 100%; height: auto; } .pw-struct svg text { font-size: 11px; }
+.pw-struct .t-soft { fill: var(--muted-foreground); } .pw-struct .t-ink { fill: var(--foreground); }
+.pw-struct path { fill: none; stroke-width: 1; } .pw-struct .l-grid { stroke: var(--border); } .pw-struct .l-axis { stroke: var(--muted-foreground); }
+.pw-struct .l-limit { stroke: var(--foreground); stroke-width: 1.2; } .pw-struct .dash { stroke-dasharray: 5 4; } .pw-struct .bold { stroke-width: 2; stroke-linejoin: round; }
+.pw-struct .l-s1 { stroke: var(--s1); } .pw-struct .l-s2 { stroke: var(--s2); } .pw-struct .l-s3 { stroke: var(--s3); }
+.pw-struct .f-s1 { fill: var(--s1); } .pw-struct .f-s2 { fill: var(--s2); } .pw-struct .f-s3 { fill: var(--s3); } .pw-struct .f-bad { fill: var(--bad); }
+.pw-struct .area { opacity: 0.14; } .pw-struct .ring { stroke: var(--card); stroke-width: 2; } .pw-struct .band { fill: var(--foreground); opacity: 0.07; pointer-events: none; } .pw-struct .cursor { pointer-events: none; }
+.pw-struct .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 11px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); max-width: 230px; }
+@media (max-width: 720px) { .pw-struct-top { grid-template-columns: 1fr; } }
+.pw-struct .field { width: auto; }

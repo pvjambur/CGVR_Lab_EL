@@ -1,7 +1,8 @@
-// Blueprint set: three A3 sheets, white linework on blue, drawn to a true print scale.
+// Blueprint set: five A3 sheets, white linework on blue, drawn to a true print scale.
 import { createPdf } from './pdf.js';
 import { planDrawing, schedules, extents, roomArea } from './plan-drawing.js';
 import { elevation, section, sectionCut } from './elevation-drawing.js';
+import { structureSheets } from './structure-sheets.js';
 import { roofSettings } from '../core/roof-settings.js';
 import { WALL_FINISHES } from '../core/finishes.js';
 
@@ -37,7 +38,7 @@ function sheet(pdf, l, no, name, scale, date) {
   const nm = (l.name || 'House').slice(0, 60), cut = nm.length > 30 ? nm.lastIndexOf(' ', 30) : nm.length;
   cell(y, 'PROJECT', nm.slice(0, cut), 3.2); if (cut < nm.length) pdf.text(nm.slice(cut + 1, cut + 32), x + 5, y + 15, 3.2, { font: 1 });
   cell(y + 18, 'SHEET', name); cell(y + 32, 'SCALE ON A3', scale ? `1:${scale}` : 'AS SHOWN'); pdf.fill(...SOFT).text('DATE', x + 42, y + 37, 2.1, { font: 2 }).fill(...INK).text(date, x + 42, y + 43, 3.1, { font: 1 });
-  pdf.fill(...SOFT).text('DRAWING NO', x + 5, y + 51, 2.1, { font: 2 }).fill(...INK).text(`A-10${no}`, x + 5, y + 59, 7, { font: 3 }).text(`${no} of 3`, x + BLOCK - 5, y + 59, 3.4, { font: 0, align: 'right' });
+  pdf.fill(...SOFT).text('DRAWING NO', x + 5, y + 51, 2.1, { font: 2 }).fill(...INK).text(`${no > 3 ? 'S' : 'A'}-10${no}`, x + 5, y + 59, 7, { font: 3 }).text(`${no} of 5`, x + BLOCK - 5, y + 59, 3.4, { font: 0, align: 'right' });
   return { x, y: M + 26 };
 }
 
@@ -90,5 +91,6 @@ export function blueprintPdf(l, { sizeOf, date = new Date() }) {
     table(pdf, M + 8, ty, aw / 2 - 14, 'DOOR SCHEDULE', hd, S.doors, c); table(pdf, M + aw / 2 + 4, ty, aw / 2 - 14, 'WINDOW SCHEDULE', hd, S.windows, c);
     table(pdf, x + 5, y + 4, BLOCK - 10, 'FLOOR FINISHES', ['ROOM', 'FINISH'], S.rooms.map(r => [r[0], r[2]]), [0.62, 0.38]);
   }
+  structureSheets(pdf, l, { open: (no, name) => sheet(pdf, l, no, name, 0, d), x0: M, y0: M, w: aw, h: PH - 2 * M, table, column: BLOCK - 10 }); // Sheets 4 and 5
   return pdf.output();
 }

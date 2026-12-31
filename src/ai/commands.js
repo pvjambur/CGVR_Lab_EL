@@ -94,6 +94,7 @@ function live(l, s) {
   if (/^redo( that)?$/.test(s)) return act('Done again.', { do: 'redo' });
   if (/\b(top|iso|front)\b.* ?view\b|^(top|iso|front)$/.test(s)) { const v = /top|iso|front/.exec(s)[0]; return act(`${v[0].toUpperCase() + v.slice(1)} view.`, { do: 'view', view: v }); }
   if (/\b(download|export|save|give me|create|make)\b.*\b(blueprint|drawings?|dxf|cad)\b/.test(s)) return act(/dxf|cad/.test(s) ? 'Saving the CAD drawing.' : 'Saving the blueprint.', { do: 'download', what: /dxf|cad/.test(s) ? 'dxf' : 'blueprint' });
+  if (/\b(stress(es)?|structur(e|al)|bending moment|shear force|deflection|earthquake|seismic|vibrations?|dynamics)\b/.test(s) && /\b(how|what|which|is|are|check|show|tell|open|see|will|graphs?|report)\b/.test(s)) return act('Opening the stress and vibration graphs.', { do: 'structure' });
   if (/\b(noise|noisy|loud|quiet(est)?|sound level|decibels?)\b/.test(s) && /\b(how|what|which|is|check|show|tell)\b/.test(s)) return act('', { do: 'noise', room: roomIn(l, s)?.id || null });
   return null;
 }

@@ -2,7 +2,7 @@
 // Options: Download JSON, Open JSON, Download GLB (tabletop/life size), Reset to sample.
 import { downloadJson, openJsonFile } from '../share/persist.js';
 
-export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlbLifeSize, onBlueprint, onDxf, onDxf3d }) {
+export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlbLifeSize, onBlueprint, onDxf, onDxf3d, onStructure }) {
   const btn = document.getElementById('save-btn');
   if (!btn) return;
 
@@ -24,6 +24,7 @@ export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlb
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-blueprint">Blueprint sheets (PDF)</button>
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-dxf">CAD drawings (DXF)</button>
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-dxf3d">CAD 3D model (DXF)</button>
+    <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-structure">Stress and vibration graphs</button>
     <div class="my-1 border-t border-border"></div>
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-glb-tabletop">Download GLB (tabletop)</button>
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-glb-lifesize">Download GLB (life size)</button>
@@ -31,6 +32,9 @@ export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlb
     <button class="btn w-full justify-start" data-variant="ghost" data-size="sm" id="save-reset">Reset to sample</button>
   `;
   wrap.appendChild(menu);
+  // Focus leaves the menu before it is hidden, and both flags change together so that the
+  // next click on Save opens it again.
+  const close = () => { btn.focus(); btn.setAttribute('aria-expanded', 'false'); menu.setAttribute('aria-hidden', 'true'); };
 
   // Hidden file input for Open JSON
   const fileInput = document.createElement('input');
@@ -40,13 +44,13 @@ export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlb
 
   document.getElementById('save-download').addEventListener('click', () => {
     downloadJson(getLayout());
-    menu.setAttribute('aria-hidden', 'true');
+    close();
   });
 
   document.getElementById('save-open').addEventListener('click', () => {
     fileInput.value = '';
     fileInput.click();
-    menu.setAttribute('aria-hidden', 'true');
+    close();
   });
 
   fileInput.addEventListener('change', async () => {
@@ -59,20 +63,20 @@ export function mountSaveMenu({ getLayout, onLoad, onReset, onGlbTabletop, onGlb
     }
   });
 
-  for (const [id, fn] of [['save-blueprint', onBlueprint], ['save-dxf', onDxf], ['save-dxf3d', onDxf3d]]) document.getElementById(id).addEventListener('click', () => { fn?.(); menu.setAttribute('aria-hidden', 'true'); });
+  for (const [id, fn] of [['save-blueprint', onBlueprint], ['save-dxf', onDxf], ['save-dxf3d', onDxf3d], ['save-structure', onStructure]]) document.getElementById(id).addEventListener('click', () => { close(); fn?.(); });
 
   document.getElementById('save-glb-tabletop').addEventListener('click', () => {
     onGlbTabletop?.();
-    menu.setAttribute('aria-hidden', 'true');
+    close();
   });
 
   document.getElementById('save-glb-lifesize').addEventListener('click', () => {
     onGlbLifeSize?.();
-    menu.setAttribute('aria-hidden', 'true');
+    close();
   });
 
   document.getElementById('save-reset').addEventListener('click', () => {
     onReset();
-    menu.setAttribute('aria-hidden', 'true');
+    close();
   });
 }

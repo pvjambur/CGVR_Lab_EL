@@ -27,7 +27,7 @@ const DESIGN_RAIL = [
   { id: 'add-light',     label: 'Add light',     icon: Lightbulb16 },
   { id: 'fit-test',      label: 'Fit test  F',   icon: Scan16 },
   { id: 'person',        label: 'Walk a person through', icon: Footprints16 },
-  { id: 'toggle-roof',   label: 'Toggle roof  R', icon: Roofing16 },
+  { id: 'toggle-roof',   label: 'Toggle roof', icon: Roofing16 },
   { id: 'help',          label: 'Help',          icon: CircleHelp16, bottom: true },
 ];
 

@@ -23,6 +23,7 @@ import { addDecorations, removeDecorations } from './three/decorations.js';
 import { initPersistence, loadSaved, downloadJson, openJsonFile } from './share/persist.js';
 import { shareUrl } from './share/codec.js';
 import { mountSaveMenu } from './ui/save-menu.js';
+import { openStructure } from './ui/structure-check.js';
 import { mountDemoMode } from './ui/demo-mode.js';
 import { exportLayoutGLB } from './ar/export.js';
 import { applyView, listViews } from './three/views.js';
@@ -44,6 +45,9 @@ const debugMode = params.debug;
 
 // ── 2. Mount shell ───────────────────────────────────────────────────────────
 const { canvas } = mountShell();
+// Basecoat wires menus on DOMContentLoaded, which has already passed because this module is
+// loaded on demand behind the landing page. Both calls do nothing when it did run.
+window.basecoat.initAll(); window.basecoat.start();
 // Re-apply appearance after shell mounts so data-* attributes stay in sync.
 applyAppearance(getAppearance());
 const viewportWrap = document.getElementById('viewport-wrap');
@@ -206,6 +210,7 @@ async function enterMode(mode) {
 let assistant = null;
 const saveCtx = { sizeOf };
 function setRoof(v) { _roofShown = v; stack.roof(v); floorBar?.sync(); }
+function showStructure() { if (!openStructure(getLayout())) showToast('Draw walls and rooms first'); }
 function saveDrawing(what) {
   try {
     if (what === 'dxf') saveDxf(getLayout(), saveCtx);
@@ -216,7 +221,7 @@ function saveDrawing(what) {
 }
 const actions = createAppActions({
   scene, scene3d: () => ({ house, furniture }), layout: getLayout, mode: () => _currentMode, catalog,
-  setMode: m => enterMode(m), setRoof, roofShown: () => _roofShown, setTime: t => applySun(t), download: saveDrawing,
+  setMode: m => enterMode(m), setRoof, roofShown: () => _roofShown, setTime: t => applySun(t), download: saveDrawing, structure: showStructure,
   setView: async v => { if (_currentMode !== 'design') await enterMode('design'); applyView(v, camera, getControls(), getLayout(), { animate: true }); _lastView = v; },
   house: id => loadNew(id), level: k => { if (_currentMode === 'design') setRoof(false); switchLevel(k); },
   say: (t, speak) => assistant?.say(t, speak),
@@ -344,6 +349,7 @@ mountSaveMenu({
   onBlueprint: () => saveDrawing('blueprint'),
   onDxf: () => saveDrawing('dxf'),
   onDxf3d: () => saveDrawing('dxf3d'),
+  onStructure: showStructure,
 });
 
 // ── 10. layout:changed ─────────────────────────────────────────────────────────

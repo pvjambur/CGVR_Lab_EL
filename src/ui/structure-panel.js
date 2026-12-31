@@ -6,6 +6,7 @@ import { polyBounds } from '../core/placement.js';
 import { wallLength } from '../core/layout-ops.js';
 import { roofSettings } from '../three/roof.js';
 import { WALL_FINISHES } from '../core/finishes.js';
+import { structureCard } from './structure-check.js';
 import { noisePanel } from './noise-panel.js';
 
 const FLOOR_LABEL = { wood: 'Wood boards', tileLarge: 'Large tiles', tileSmall: 'Small tiles', tileMatte: 'Matte tiles', marble: 'Marble', concrete: 'Polished concrete', terracotta: 'Terracotta tiles' };
@@ -102,7 +103,7 @@ export function housePanel(l, run, noiseState) {
     field('Roof', select([['hip', 'Hip roof'], ['flat', 'Flat with parapet'], ['none', 'No roof']], roof.style, v => run([{ op: 'setRoof', style: v }]))),
     field('Roof colour', colour(roof.color, c => run([{ op: 'setRoof', color: c }]))),
     roof.style === 'hip' ? field('Roof pitch (deg)', num(roof.pitchDeg, 1, v => run([{ op: 'setRoof', pitchDeg: v }]))) : null,
-  ]), noisePanel(l, run, { el, card, field, select, num, btn, hint }, noiseState));
+  ]), noisePanel(l, run, { el, card, field, select, num, btn, hint }, noiseState), structureCard(l, { el, card, btn, hint }));
   return box;
 }
 
